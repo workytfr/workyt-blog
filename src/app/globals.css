@@ -1416,7 +1416,7 @@ html.dark .bg-leaf\/15 {
     to { transform: rotate(360deg) scale(1.15); }
 }
 
-/* Bandeau Ponda Podcast d'un épisode : le logo du panda, en noir et blanc */
+/* Bandeau Ponda Podcast d'un épisode : le logo du panda */
 .ponda-band:hover {
     border-color: rgb(var(--c-ink) / 0.4);
 }

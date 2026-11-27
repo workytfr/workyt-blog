@@ -45,7 +45,9 @@ export default async function PondaPage({ page }: { page: number }) {
                         <p className="eyebrow">Émission</p>
                         <h1 className="mt-3">
                             {/* eslint-disable-next-line @next/next/no-img-element -- logo SVG, déjà léger */}
-                            <img src={PONDA.logo} alt={PONDA.name} width={1716} height={417} className="h-16 w-auto dark:invert sm:h-20" />
+                            <img src={PONDA.logo} alt={PONDA.name} {...PONDA.logoSize} className="h-16 w-auto dark:hidden sm:h-20" />
+                            {/* eslint-disable-next-line @next/next/no-img-element -- logo SVG, déjà léger */}
+                            <img src={PONDA.logoDark} alt={PONDA.name} {...PONDA.logoSize} className="hidden h-16 w-auto dark:block sm:h-20" />
                         </h1>
                         <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-ink/65">
                             L&apos;émission du blog Workyt : des épisodes courts ou longs selon les sujets, à écouter et à lire. Dans les articles, des extraits audio se lancent

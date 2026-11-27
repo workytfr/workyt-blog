@@ -151,7 +151,9 @@ export default async function PostArticle({
                             {ponda && (
                                 <Link href={PONDA.path} className="ponda-band mb-8 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[22px] border border-ink/15 bg-white px-5 py-4">
                                     {/* eslint-disable-next-line @next/next/no-img-element -- logo SVG, déjà léger */}
-                                    <img src={PONDA.logo} alt={PONDA.name} width={1716} height={417} className="h-9 w-auto dark:invert" />
+                                    <img src={PONDA.logo} alt={PONDA.name} {...PONDA.logoSize} className="h-9 w-auto dark:hidden" />
+                                    {/* eslint-disable-next-line @next/next/no-img-element -- logo SVG, déjà léger */}
+                                    <img src={PONDA.logoDark} alt={PONDA.name} {...PONDA.logoSize} className="hidden h-9 w-auto dark:block" />
                                     <span className="text-sm text-ink/70">Un épisode de l&apos;émission du blog Workyt.</span>
                                     <span className="ml-auto inline-flex items-center gap-1.5 text-sm font-semibold">
                                         Tous les épisodes <ArrowRight className="h-4 w-4" />
