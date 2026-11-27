@@ -1442,3 +1442,164 @@ html.dark .bg-leaf\/15 {
     display: block;
     margin: 1.6em 0;
 }
+
+/* ─── Prix du blog (palmarès) : components/AwardBadges ───
+   Même langage que les pastilles posées sur les images (crédit photo, rubriques) :
+   blanc dépoli, icône orange Workyt, le nom court du prix. */
+.wk-award {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    color: #e8590c;
+    background: rgb(255 106 26 / 0.1);
+}
+/* Posée sur une image : pastille blanche dépolie */
+.wk-award--onimage {
+    color: #ff6a1a;
+    background: rgb(255 255 255 / 0.9);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.45);
+}
+.wk-award--sm { width: 30px; height: 30px; }
+.wk-award--md { width: 40px; height: 40px; }
+.wk-award--lg { width: 48px; height: 48px; }
+.wk-award--xl { width: 64px; height: 64px; }
+.wk-award-glyph { width: 54%; height: 54%; }
+
+/* Rang en pastille : orange pour le premier, encre pour les suivants */
+.wk-award-rank {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    display: grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 9999px;
+    background: #1a1512;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 2px rgb(var(--c-surface));
+}
+.wk-award-rank--1 { background: #ff6a1a; }
+
+/* Badges des articles : une étiquette par prix, l'icône et le rang à côté */
+.wk-awards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.wk-awards-item {
+    position: relative;
+    outline: none;
+    cursor: default;
+}
+.wk-award-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px 0 9px;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.9);
+    backdrop-filter: blur(8px);
+    color: #1a1512;
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.45);
+    font-variant-numeric: tabular-nums;
+}
+.wk-award-pill .wk-award-glyph { width: 19px; height: 19px; color: #ff6a1a; }
+.wk-award-pill small {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgb(26 21 18 / 0.55);
+}
+.wk-awards--sm { gap: 4px; }
+/* Cartes : pastille ronde, l'icône seule */
+.wk-award-pill--icon { width: 28px; height: 28px; padding: 0; justify-content: center; }
+.wk-award-pill--icon .wk-award-glyph { width: 16px !important; height: 16px !important; }
+.wk-awards-item:focus-visible .wk-award-pill {
+    outline: 2px solid #ff6a1a;
+    outline-offset: 2px;
+}
+
+/* La bulle : nom du prix et période. Ancrée en haut à droite, sous l'étiquette */
+.wk-award-tip {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: 240px;
+    padding: 7px 11px;
+    border-radius: 12px;
+    background: #1a1512;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+    box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.5);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-2px) scale(0.97);
+    transform-origin: top right;
+    pointer-events: none;
+}
+.wk-awards-item:focus .wk-award-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+/* Survol seulement avec une vraie souris : au toucher, c'est le focus (tap) qui ouvre la bulle */
+@media (hover: hover) and (pointer: fine) {
+    .wk-awards-item:hover .wk-award-tip {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .wk-award-tip {
+        transition:
+            opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
+            transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+            visibility 150ms;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .wk-award-tip { transform: none; transition: opacity 150ms ease, visibility 150ms; }
+}
+/* Rangées à gauche (bas de l'image sur mobile) : la bulle s'ancre à gauche pour rester dans l'image */
+.wk-awards--start { justify-content: flex-start; }
+.wk-awards--start .wk-award-tip { right: auto; left: 0; transform-origin: top left; }
+.wk-award-label { overflow: hidden; text-overflow: ellipsis; }
+.wk-award-label small { margin-left: 2px; }
+/* Mobile : une seule ligne. Le prix le plus important garde son nom (coupé « … » s'il est trop long), les autres deviennent des pastilles rondes */
+@media (max-width: 639px) {
+    .wk-awards--lg { flex-wrap: nowrap; }
+    .wk-awards--lg .wk-awards-item { flex-shrink: 0; }
+    .wk-awards--lg .wk-awards-item:first-child { flex-shrink: 1; min-width: 0; }
+    .wk-awards--lg .wk-award-pill { max-width: 100%; height: 30px; padding: 0 10px 0 8px; font-size: 12px; }
+    .wk-awards--lg .wk-award-pill .wk-award-glyph { flex-shrink: 0; width: 17px; height: 17px; }
+    .wk-awards--lg .wk-awards-item:not(:first-child) .wk-award-pill { width: 30px; padding: 0; justify-content: center; }
+    .wk-awards--lg .wk-awards-item:not(:first-child) .wk-award-label { display: none; }
+    /* Bulle ancrée sur la rangée entière : elle reste dans l'écran, même pour la dernière pastille */
+    .wk-awards--start { position: relative; }
+    .wk-awards--start .wk-awards-item { position: static; }
+    /* Bulle jamais plus large que l'écran */
+    .wk-award-tip { max-width: min(240px, calc(100vw - 64px)); }
+}

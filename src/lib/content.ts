@@ -312,6 +312,14 @@ export function mostReadPosts(limit = 3): Promise<PostCardView[]> {
     });
 }
 
+/** Cartes de plusieurs articles en ligne, par identifiant (palmarès) */
+export async function cardsByIds(ids: string[]): Promise<Map<string, PostCardView>> {
+    if (!ids.length) return new Map();
+    await connectDB();
+    const docs = await Post.find(publishedFilter({ _id: { $in: ids } })).select(CARD_FIELDS).populate(POPULATE_CARD).lean();
+    return new Map(docs.map((d) => [String(d._id), toCard(d)]));
+}
+
 /** Articles de la même rubrique, les plus récents d'abord */
 export async function relatedPosts(post: PostView, limit = 4): Promise<PostCardView[]> {
     await connectDB();

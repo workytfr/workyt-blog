@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { PostCardView } from "@/lib/content";
 import { formatDate } from "@/lib/format";
 import { CategoryPill } from "./ui";
+import AwardBadges from "./AwardBadges";
 
 /**
  * Carte d'article des listes (accueil, rubriques, « Tu aimeras aussi »).
@@ -33,6 +34,10 @@ export default function PostCard({ post, priority = false, headingLevel = 3 }: {
                         <CategoryPill category={post.primaryCategory} variant="soft" />
                     </span>
                 )}
+                {/* Prix de l'article (palmarès), au-dessus du lien de la carte pour garder la bulle au survol */}
+                <span className="absolute right-3 top-3 z-10">
+                    <AwardBadges postId={post.id} size="sm" max={2} />
+                </span>
             </div>
             <Heading className="mt-3 font-semibold leading-snug">
                 <Link href={href} className="after:absolute after:inset-0 group-hover:text-accentdark">

@@ -9,6 +9,7 @@ import { relativeDate } from "@/lib/format";
 import Member from "@/models/Member";
 import Post from "@/models/Post";
 import RoleChange from "@/models/RoleChange";
+import { awardCountsByPerson } from "@/lib/awards";
 import TeamManager from "./TeamManager";
 
 type Props = { searchParams: Promise<{ q?: string; vue?: string; page?: string }> };
@@ -36,7 +37,7 @@ export default async function TeamPage({ searchParams }: Props) {
         ...(all || query ? {} : { role: { $ne: "lecteur" } }),
     };
     const month = daysAgo(30);
-    const [members, total, teamCount, allCount, log, counts, corrected, correctedOld, byRole, publishedMonth, correctedMonth, newMembers] = await Promise.all([
+    const [members, total, teamCount, allCount, log, counts, corrected, correctedOld, byRole, publishedMonth, correctedMonth, newMembers, prizes] = await Promise.all([
         Member.find(filter)
             .sort(all ? { lastLoginAt: -1, username: 1 } : { role: 1, username: 1 })
             .skip(all ? (page - 1) * PER_PAGE : 0)
@@ -55,6 +56,8 @@ export default async function TeamPage({ searchParams }: Props) {
         Post.countDocuments({ status: "published", publishedAt: { $gte: month, $lte: new Date() } }),
         Post.countDocuments({ status: "published", publishedAt: { $gte: month, $lte: new Date() }, $or: [{ "corrector.member": { $exists: true } }, { "corrector.author": { $exists: true } }] }),
         Member.countDocuments({ createdAt: { $gte: month } }),
+        // Prix du palmarès : ceux de leurs articles et ceux des articles qu'ils ont corrigés
+        awardCountsByPerson(),
     ]);
     const byCorrector = new Map(corrected.map((c) => [String(c._id), c.n]));
     const roleCount = (r: Role) => byRole.find((x) => x._id === r)?.n ?? 0;
@@ -124,6 +127,10 @@ export default async function TeamPage({ searchParams }: Props) {
                         avatar: avatarSrc({ avatarUrl: m.avatarUrl, workytId: m.workytId, seed: m.username }),
                         published: m.author ? (byAuthor.get(String(m.author)) ?? 0) : 0,
                         corrected: (byCorrector.get(String(m._id)) ?? 0) + (m.author ? (byOldCorrector.get(String(m.author)) ?? 0) : 0),
+                        prizes: {
+                            written: m.author ? (prizes.written.get(String(m.author)) ?? 0) : 0,
+                            corrected: (prizes.correctedByMember.get(String(m._id)) ?? 0) + (m.author ? (prizes.correctedByAuthor.get(String(m.author)) ?? 0) : 0),
+                        },
                         lastLogin: m.lastLoginAt ? relativeDate(m.lastLoginAt) : null,
                     }))}
                 />

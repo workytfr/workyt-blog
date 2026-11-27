@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Search } from "lucide-react";
+import { TropheeIcon } from "workyt-icons/react";
 import { canAssignRole, ROLE_LABELS, ROLES, type Role } from "@/lib/roles";
 
 interface Row {
@@ -14,6 +15,8 @@ interface Row {
     avatar: string;
     published: number;
     corrected: number;
+    /** Prix du palmarès remportés par ses articles et par les articles qu'il a corrigés */
+    prizes: { written: number; corrected: number };
     lastLogin: string | null;
 }
 
@@ -59,6 +62,7 @@ export default function TeamManager({ members, me, query, view }: { members: Row
                                 <th className="px-5 py-3">Rôle</th>
                                 <th className="px-5 py-3">Articles publiés</th>
                                 <th className="px-5 py-3">Articles corrigés</th>
+                                <th className="px-5 py-3">Prix</th>
                                 <th className="px-5 py-3">Dernière visite</th>
                             </tr>
                         </thead>
@@ -109,6 +113,22 @@ export default function TeamManager({ members, me, query, view }: { members: Row
                                         </td>
                                         <td className="px-5 font-display text-lg">{m.published}</td>
                                         <td className="px-5 font-display text-lg">{m.corrected}</td>
+                                        <td className="px-5">
+                                            {m.prizes.written + m.prizes.corrected === 0 ? (
+                                                <span className="text-ink/35">—</span>
+                                            ) : (
+                                                <span
+                                                    className="inline-flex flex-col"
+                                                    title={`${m.prizes.written} prix pour ses articles, ${m.prizes.corrected} pour ses corrections (palmarès du blog)`}
+                                                >
+                                                    <span className="inline-flex items-center gap-1.5 font-display text-lg">
+                                                        <TropheeIcon size={16} className="text-accent" aria-hidden="true" />
+                                                        {m.prizes.written + m.prizes.corrected}
+                                                    </span>
+                                                    {m.prizes.corrected > 0 && <span className="text-[11px] text-ink/50">dont {m.prizes.corrected} en correction</span>}
+                                                </span>
+                                            )}
+                                        </td>
                                         <td className="px-5 text-ink/55">{m.lastLogin ?? "—"}</td>
                                     </tr>
                                 );

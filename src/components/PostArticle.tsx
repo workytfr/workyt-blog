@@ -22,6 +22,7 @@ import Reactions from "@/components/Reactions";
 import { listComments, reactionCounts } from "@/lib/comments";
 import PostCard from "@/components/PostCard";
 import ViewCounter from "@/components/ViewCounter";
+import AwardBadges from "@/components/AwardBadges";
 import TableZoom from "@/components/TableZoom";
 import EmbedLoader from "@/components/EmbedLoader";
 import Script from "next/script";
@@ -85,18 +86,32 @@ export default async function PostArticle({
                     {img && <Image src={img.url} alt={img.alt} fill fetchPriority="high" loading="eager" sizes="100vw" className="object-cover" />}
                     <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-ink/25" />
                     <div className="relative mx-auto flex h-full min-h-[460px] max-w-[1360px] flex-col px-5 pb-12 pt-6 text-white sm:min-h-[520px] sm:px-8 sm:pb-16 sm:pt-8 lg:min-h-0">
-                        <nav className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-white/75" aria-label="Fil d'Ariane">
-                            <Link href="/">{SITE.name}</Link>
-                            {post.primaryCategory && (
-                                <>
-                                    <ChevronRight className="h-3 w-3" />
-                                    <Link href={categoryHref(post.primaryCategory.slug)}>{post.primaryCategory.name}</Link>
-                                </>
+                        {/* Fil d'Ariane, et les prix de l'article en haut à droite de l'image (grand écran) */}
+                        <div className="flex items-start justify-between gap-4">
+                            <nav className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-semibold text-white/75" aria-label="Fil d'Ariane">
+                                <Link href="/">{SITE.name}</Link>
+                                {post.primaryCategory && (
+                                    <>
+                                        <ChevronRight className="h-3 w-3" />
+                                        <Link href={categoryHref(post.primaryCategory.slug)}>{post.primaryCategory.name}</Link>
+                                    </>
+                                )}
+                                <ChevronRight className="h-3 w-3" />
+                                <span className="line-clamp-1 max-w-[50ch] text-white/75">{post.title}</span>
+                            </nav>
+                            {!preview && (
+                                <div className="hidden shrink-0 lg:block">
+                                    <AwardBadges postId={post.id} size="lg" />
+                                </div>
                             )}
-                            <ChevronRight className="h-3 w-3" />
-                            <span className="line-clamp-1 max-w-[50ch] text-white/75">{post.title}</span>
-                        </nav>
+                        </div>
                         <div className="mt-auto max-w-[980px]">
+                            {/* Mobile et tablette : les prix au-dessus des rubriques, pour ne pas serrer le fil d'Ariane */}
+                            {!preview && (
+                                <div className="mb-3 lg:hidden">
+                                    <AwardBadges postId={post.id} size="lg" align="start" />
+                                </div>
+                            )}
                             <div className="flex flex-wrap gap-2">
                                 {post.categories.map((c) => (
                                     <CategoryPill key={c.id} category={c} />

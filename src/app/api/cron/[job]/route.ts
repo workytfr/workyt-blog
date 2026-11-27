@@ -17,6 +17,7 @@ export const runtime = "nodejs";
  *   publish      toutes les 5 min : publie les articles planifiés dont l'heure est passée
  *   purge-trash  chaque nuit : vide la corbeille (articles jetés il y a plus de 30 jours) et efface les versions de séance de plus de 30 jours
  *   check-links  chaque nuit : vérifie les liens affiliés, prévient la rédaction en chef des liens morts
+ *   awards       chaque nuit (après minuit) : décerne les prix des semaines, mois et années terminés (palmarès)
  */
 
 const JOBS: Record<string, () => Promise<unknown>> = {
@@ -29,6 +30,10 @@ const JOBS: Record<string, () => Promise<unknown>> = {
     "check-links": async () => {
         const { checkLinks } = await import("@/lib/affiliate");
         return checkLinks();
+    },
+    awards: async () => {
+        const { runAwards } = await import("@/lib/awards");
+        return runAwards();
     },
     "purge-trash": async () => {
         const { purgeTrash } = await import("@/lib/review");

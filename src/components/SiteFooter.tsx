@@ -31,6 +31,11 @@ export default async function SiteFooter() {
                                 {PONDA.name}
                             </Link>
                         </li>
+                        <li>
+                            <Link href="/palmares/" className="hover:text-white">
+                                Palmarès
+                            </Link>
+                        </li>
                     </ul>
                 </div>
                 <div>

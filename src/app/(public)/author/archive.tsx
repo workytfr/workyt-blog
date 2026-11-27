@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Activity, ArrowUpRight, CalendarDays, Eye, FileText, FolderOpen, PenLine } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarDays, ChevronDown, Eye, FileText, FolderOpen, PenLine } from "lucide-react";
 import { authorStats, getAuthorBySlug, listPosts } from "@/lib/content";
 import { archiveMetadata, authorJsonLd, jsonLdString } from "@/lib/seo";
 import { formatCount, relativeDate } from "@/lib/format";
@@ -10,6 +10,10 @@ import PostCard from "@/components/PostCard";
 import Pagination from "@/components/Pagination";
 import { Avatar } from "@/components/ui";
 import { decodeSlug } from "@/lib/slug";
+import { personAwards, type PersonAward } from "@/lib/awards";
+import { AWARD_KINDS, badgeText, periodLabel } from "@/lib/awardRules";
+import { AwardMedal } from "@/components/AwardBadges";
+import { TropheeIcon } from "workyt-icons/react";
 
 /** Auteur : /author/<slug>/ (pages PublishPress Authors) */
 export async function authorMetadata(slug: string, page: number): Promise<Metadata> {
@@ -36,7 +40,8 @@ const monthYear = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { m
 export default async function AuthorArchive({ slug, page }: { slug: string; page: number }) {
     const a = await getAuthorBySlug(decodeSlug(slug));
     if (!a) notFound();
-    const [list, stats] = await Promise.all([listPosts({ page, author: a.id }), authorStats(a.id)]);
+    const [list, stats, prizes] = await Promise.all([listPosts({ page, author: a.id }), authorStats(a.id), personAwards(a.id)]);
+    const prizeCount = prizes.written.length + prizes.corrected.length;
     if (list.page > 1 && list.items.length === 0) notFound();
     const profile = workytProfileUrl(a.workytId);
 
@@ -50,6 +55,14 @@ export default async function AuthorArchive({ slug, page }: { slug: string; page
     return (
         <>
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(authorJsonLd(a)) }} />
+            {prizeCount > 0 && (
+                // Le compteur « n prix » de l'en-tête, ou une adresse en #palmares, ouvre la carte repliée
+                <script
+                    dangerouslySetInnerHTML={{
+                        __html: `(()=>{const o=()=>{const d=document.getElementById("palmares");if(d)d.open=true};if(location.hash==="#palmares")addEventListener("DOMContentLoaded",o);addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-open-prizes]"))o()})})()`,
+                    }}
+                />
+            )}
 
             {/* ─── En-tête ─── */}
             <header className="relative overflow-hidden border-b border-ink/10">
@@ -86,6 +99,16 @@ export default async function AuthorArchive({ slug, page }: { slug: string; page
                             <span className="chip !px-3.5 !py-2 text-sm">
                                 <Eye className="h-4 w-4 text-[#2f86b3]" /> {formatCount(stats.views)} lectures
                             </span>
+                            {prizeCount > 0 && (
+                                <a
+                                    href="#palmares"
+                                    className="chip !px-3.5 !py-2 text-sm"
+                                    // Ouvre la carte repliée avant d'y descendre
+                                    data-open-prizes=""
+                                >
+                                    <TropheeIcon size={16} className="text-accent" aria-hidden="true" /> {prizeCount} prix
+                                </a>
+                            )}
                             {profile && (
                                 <a href={profile} className="btn-ink px-4 py-2 text-sm">
                                     Profil Workyt <ArrowUpRight className="h-4 w-4" />
@@ -132,6 +155,32 @@ export default async function AuthorArchive({ slug, page }: { slug: string; page
                             )}
                             <Pagination base={`/author/${a.slug}/`} page={list.page} pages={list.pages} />
                         </section>
+
+                        {prizeCount > 0 && (
+                            // Sous ses articles, replié par défaut
+                            <details id="palmares" className={`${card} group/prizes scroll-mt-24`}>
+                                <summary className="flex cursor-pointer list-none items-center gap-3 p-5 sm:p-6 [&::-webkit-details-marker]:hidden">
+                                    <span className={cardTitle}>
+                                        <TropheeIcon size={20} className="text-accent" aria-hidden="true" /> Palmarès
+                                    </span>
+                                    <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-sm font-bold text-accentdark">{prizeCount} prix</span>
+                                    {/* Aperçu : les icônes des prix remportés, une par sorte */}
+                                    <span className="hidden items-center gap-1 sm:flex" aria-hidden="true">
+                                        {[...new Set([...prizes.written, ...prizes.corrected].map((w) => AWARD_KINDS[w.kind].icon))].slice(0, 5).map((icon) => (
+                                            <AwardMedal key={icon} icon={icon} size="sm" />
+                                        ))}
+                                    </span>
+                                    <ChevronDown className="ml-auto h-5 w-5 shrink-0 text-ink/50 transition-transform duration-200 ease-out group-open/prizes:rotate-180" aria-hidden="true" />
+                                </summary>
+                                <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+                                    <PrizeList title="Pour ses articles" items={prizes.written} />
+                                    <PrizeList title="Pour ses corrections" items={prizes.corrected} />
+                                    <Link href="/palmares/" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-ink/60 hover:text-accentdark">
+                                        Tous les prix du blog <ArrowUpRight className="h-4 w-4" />
+                                    </Link>
+                                </div>
+                            </details>
+                        )}
                     </div>
 
                     {/* ─── Colonne latérale ─── */}
@@ -167,5 +216,33 @@ export default async function AuthorArchive({ slug, page }: { slug: string; page
                 </div>
             </div>
         </>
+    );
+}
+
+/** Prix d'une personne : le plus prestigieux d'abord, les 8 premiers (le reste est sur la page palmarès) */
+function PrizeList({ title, items }: { title: string; items: PersonAward[] }) {
+    if (!items.length) return null;
+    const shown = items.slice(0, 8);
+    return (
+        <div className="mt-5 first:mt-0">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink/55">
+                {title} <span className="text-ink/40">({items.length})</span>
+            </h3>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {shown.map((w) => (
+                    <li key={`${w.kind}${w.period}${w.post}`} className="group relative flex items-center gap-3 rounded-2xl bg-paper p-3">
+                        <AwardMedal icon={AWARD_KINDS[w.kind].icon} size="md" />
+                        <span className="min-w-0">
+                            <span className="block text-sm font-bold">{badgeText(w.kind, w)}</span>
+                            <Link href={`/${w.slug}/`} className="line-clamp-1 text-xs text-ink/65 after:absolute after:inset-0 group-hover:text-accentdark">
+                                {w.title}
+                            </Link>
+                            {AWARD_KINDS[w.kind].scope !== "year" && <span className="block text-[11px] text-ink/45">{periodLabel(AWARD_KINDS[w.kind].scope, w.period)}</span>}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+            {items.length > shown.length && <p className="mt-3 text-xs text-ink/50">Et {items.length - shown.length} autre{items.length - shown.length > 1 ? "s" : ""} prix.</p>}
+        </div>
     );
 }
