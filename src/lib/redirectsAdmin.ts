@@ -4,6 +4,11 @@ import { connectDB } from "./db";
 import { can } from "./roles";
 import { PostError, type Actor } from "./posts";
 import { invalidateRedirects, normalizePath } from "./redirects";
+import { internalPage, internalPath } from "./redirectTarget";
+import Post from "@/models/Post";
+import Category from "@/models/Category";
+import Tag from "@/models/Tag";
+import Author from "@/models/Author";
 import Redirect from "@/models/Redirect";
 import NotFoundHit from "@/models/NotFoundHit";
 
@@ -41,7 +46,9 @@ export async function listRedirects(q = ""): Promise<RedirectRow[]> {
 /** Cible valide : adresse du blog (« /mon-article/ ») ou adresse externe http(s) */
 function cleanTarget(to: unknown): string {
     const t = typeof to === "string" ? to.trim() : "";
-    if (/^\/(?!\/)/.test(t)) return normalizePath(t);
+    // Adresse complète du blog (« https://blog.workyt.fr/mon-article/ ») : mêmes contrôles qu'une adresse courte
+    const path = internalPath(t);
+    if (path) return normalizePath(path);
     try {
         const u = new URL(t);
         if (u.protocol === "https:" || u.protocol === "http:") return u.toString();
@@ -49,6 +56,25 @@ function cleanTarget(to: unknown): string {
         /* rien */
     }
     throw new PostError("Destination invalide : une adresse du blog (« /mon-article/ ») ou une adresse complète (https://…).");
+}
+
+/** La page du blog visée existe et est en ligne (les adresses externes ne sont pas vérifiées) */
+async function targetExists(to: string): Promise<boolean> {
+    const page = internalPage(to);
+    if (!page) return true;
+    const { slug } = page;
+    switch (page.kind) {
+        case "post":
+            return !!(await Post.exists({ slug, status: "published", publishedAt: { $lte: new Date() } }));
+        case "category":
+            return !!(await Category.exists({ slug }));
+        case "tag":
+            return !!(await Tag.exists({ slug }));
+        case "author":
+            return !!(await Author.exists({ slug }));
+        default:
+            return false;
+    }
 }
 
 export async function saveRedirect(actor: Actor, id: string | null, input: Record<string, unknown>) {
@@ -60,8 +86,14 @@ export async function saveRedirect(actor: Actor, id: string | null, input: Recor
     const status = [301, 302, 410].includes(Number(input.status)) ? Number(input.status) : 301;
     const to = status === 410 ? "" : cleanTarget(input.to);
     if (to && normalizePath(to) === from) throw new PostError("L'adresse redirige vers elle-même.");
+    // Le proxy redirige avant d'afficher la page : un article en ligne (ou qui va l'être) deviendrait inaccessible
+    const origin = internalPage(from);
+    if (origin?.kind === "post" && (await Post.exists({ slug: origin.slug, status: { $in: ["published", "scheduled"] } }))) {
+        throw new PostError("Un article publié ou planifié utilise cette adresse d'origine : il deviendrait inaccessible. Pour changer son adresse, passe par le champ « Adresse » de l'éditeur.", 409);
+    }
     // Pas de chaîne : la destination ne doit pas être elle-même redirigée
     if (to.startsWith("/") && (await Redirect.exists({ from: normalizePath(to), ...(id ? { _id: { $ne: id } } : {}) }))) throw new PostError("La destination est elle-même redirigée : vise directement l'adresse finale.");
+    if (to && !(await targetExists(to))) throw new PostError("La destination n'existe pas ou n'est pas en ligne sur le blog : la redirection mènerait à une page introuvable.");
     const clash = await Redirect.findOne({ from }).select("_id").lean();
     if (clash && String(clash._id) !== id) throw new PostError("Une redirection existe déjà pour cette adresse.", 409);
     if (id) {

@@ -181,6 +181,34 @@ export async function revalidatePostPages(post: { slug: string; categories?: unk
     pingIndexNow([...new Set(paths)].map((p) => absoluteUrl(p)));
 }
 
+/**
+ * Enregistre un article qui change d'adresse, puis redirige l'ancienne.
+ * Dans cet ordre, un enregistrement refusé ne laisse pas de redirection vers
+ * une adresse inexistante (l'article, pourtant en ligne, mènerait à une 404).
+ */
+async function saveWithNewAddress(oldSlug: string, newSlug: string, save: () => Promise<unknown>) {
+    const from = normalizePath(`/${oldSlug}/`);
+    const to = normalizePath(`/${newSlug}/`);
+    // Retour à une ancienne adresse : sa redirection ferait une boucle, on la retire avant (et on la remet si l'enregistrement échoue)
+    const removed = await Redirect.findOneAndDelete({ from: to }).lean();
+    try {
+        await save();
+    } catch (error) {
+        if (removed) await Redirect.create(removed).catch((e) => console.error("[redirections] remise en place impossible :", e));
+        invalidateRedirects();
+        throw error;
+    }
+    try {
+        await Redirect.findOneAndUpdate({ from }, { to, status: 301, source: "slug-change" }, { upsert: true });
+        // Pas de chaîne A → B → C : ce qui menait à l'ancienne adresse mène directement à la nouvelle
+        await Redirect.updateMany({ to: from }, { $set: { to } });
+    } catch (e) {
+        // L'article est enregistré et accessible à sa nouvelle adresse : il ne manque que la redirection de l'ancienne
+        console.error(`[redirections] ${from} → ${to} impossible :`, e);
+    }
+    invalidateRedirects();
+}
+
 /** Enregistre les champs envoyés (enregistrement automatique de l'éditeur) */
 export async function savePost(id: string, rawInput: SaveInput, actor: Actor, opts: { skipSession?: boolean } = {}) {
     let input = rawInput;
@@ -211,21 +239,13 @@ export async function savePost(id: string, rawInput: SaveInput, actor: Actor, op
         post.slug = await uniqueSlug(slugify(post.title), id);
     }
 
-    // Adresse : libre tant que l'article n'est pas publié ; ensuite, un changement crée une redirection
+    // Adresse : libre tant que l'article n'est pas publié ; ensuite, un changement crée une redirection (à l'enregistrement, plus bas)
+    let addressChanged = false;
     if (typeof input.slug === "string") {
         const wanted = slugify(input.slug || post.title);
         if (wanted !== post.slug) {
-            const next = await uniqueSlug(wanted, id);
-            if (post.status === "published" || post.publishedAt) {
-                const from = normalizePath(`/${post.slug}/`);
-                // Une ancienne redirection depuis la nouvelle adresse ferait une boucle : on la retire
-                await Redirect.deleteOne({ from: normalizePath(`/${next}/`) });
-                await Redirect.findOneAndUpdate({ from }, { to: `/${next}/`, status: 301, source: "slug-change" }, { upsert: true });
-                // Pas de chaîne A → B → C : ce qui menait à l'ancienne adresse mène directement à la nouvelle
-                await Redirect.updateMany({ to: from }, { $set: { to: `/${next}/` } });
-                invalidateRedirects();
-            }
-            post.slug = next;
+            post.slug = await uniqueSlug(wanted, id);
+            addressChanged = post.slug !== slugBefore && (post.status === "published" || !!post.publishedAt);
         }
     }
 
@@ -304,7 +324,8 @@ export async function savePost(id: string, rawInput: SaveInput, actor: Actor, op
     if (post.lock?.member && String(post.lock.member) === actor.memberId) post.set("lock.at", new Date());
     // Le mode d'édition a été décidé sur ce statut : une étape du circuit passée entre-temps → 409
     post.$where = { status: post.status };
-    await post.save();
+    if (addressChanged) await saveWithNewAddress(slugBefore, post.slug, () => post.save());
+    else await post.save();
     // Article en ligne : sa page et les listes où il figure (rubriques ou étiquettes retirées comprises)
     if (post.status === "published") {
         await revalidatePostPages(
