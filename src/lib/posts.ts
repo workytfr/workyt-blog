@@ -182,6 +182,27 @@ export async function revalidatePostPages(post: { slug: string; categories?: unk
 }
 
 /**
+ * L'article est ou a été en ligne : son adresse a pu être partagée. Un article
+ * planifié a déjà une date de publication, à venir : elle ne suffit pas (le
+ * journal garde la trace d'une première mise en ligne avant replanification).
+ */
+function wasOnline(post: { status: string; publishedAt?: Date | null; workflow: { from?: string | null; to?: string | null }[] }): boolean {
+    return post.status === "published" || (!!post.publishedAt && post.publishedAt <= new Date()) || post.workflow.some((w) => w.from === "published" || w.to === "published");
+}
+
+/** Article mis en ligne : une redirection restée sur son adresse le cacherait, on la retire */
+export async function freeAddress(slug: string) {
+    try {
+        const { deletedCount } = await Redirect.deleteOne({ from: normalizePath(`/${slug}/`) });
+        if (deletedCount) console.warn(`[redirections] /${slug}/ retirée : un article est en ligne à cette adresse`);
+    } catch (e) {
+        // L'article est déjà publié : la suite (pages à régénérer, notifications) doit se faire
+        console.error(`[redirections] /${slug}/ n'a pas pu être retirée :`, e);
+    }
+    invalidateRedirects();
+}
+
+/**
  * Enregistre un article qui change d'adresse, puis redirige l'ancienne.
  * Dans cet ordre, un enregistrement refusé ne laisse pas de redirection vers
  * une adresse inexistante (l'article, pourtant en ligne, mènerait à une 404).
@@ -245,7 +266,7 @@ export async function savePost(id: string, rawInput: SaveInput, actor: Actor, op
         const wanted = slugify(input.slug || post.title);
         if (wanted !== post.slug) {
             post.slug = await uniqueSlug(wanted, id);
-            addressChanged = post.slug !== slugBefore && (post.status === "published" || !!post.publishedAt);
+            addressChanged = post.slug !== slugBefore && wasOnline(post);
         }
     }
 

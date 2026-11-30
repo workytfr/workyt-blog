@@ -5,7 +5,7 @@ import { connectDB } from "./db";
 import { can, type Role } from "./roles";
 import { documentText } from "@/editor/html";
 import { after } from "next/server";
-import { actorContext, editModeFor, ensureAuthor, isId, LOCK_TTL_MS, lockedByOther, PostError, publishChecklist, revalidatePostPages, savePost, type Actor } from "./posts";
+import { actorContext, editModeFor, ensureAuthor, freeAddress, isId, LOCK_TTL_MS, lockedByOther, PostError, publishChecklist, revalidatePostPages, savePost, type Actor } from "./posts";
 import { ACTION_PAST, allowedActions, canReview, editMode, nextStatus, WorkflowError, type EditMode, type WorkflowAction } from "./workflow";
 import Post from "@/models/Post";
 import Member from "@/models/Member";
@@ -147,6 +147,7 @@ export async function applyAction(id: string, action: WorkflowAction, actor: Act
     // la publication programmée) ne s'écrasent pas, le second reçoit un 409 (voir errorResponse)
     post.$where = { status: from };
     await post.save();
+    if (to === "published") await freeAddress(post.slug);
 
     if (REVISION_LABEL[action]) await saveRevision(post, "step", REVISION_LABEL[action]!, actor);
     const n = NOTIFY[action];
@@ -280,6 +281,7 @@ export async function publishDue(now = new Date()) {
         );
         if (!res.modifiedCount) continue;
         slugs.push(post.slug);
+        await freeAddress(post.slug);
         // Article, accueil, rubriques, étiquettes et auteurs (pas seulement la page de l'article)
         await revalidatePostPages(post).catch((e) => console.error("[cron] revalidation", e));
         // Une notification ratée n'empêche ni les publications suivantes ni le rafraîchissement des pages
