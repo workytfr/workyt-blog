@@ -41,10 +41,8 @@ function WinnerRow({ win, showRank = true }: { win: Win; showRank?: boolean }) {
                 <Link href={`/${win.card.slug}/`} className="line-clamp-2 text-sm font-semibold leading-snug after:absolute after:inset-0 group-hover:text-accentdark">
                     {win.card.title}
                 </Link>
-                <span className="mt-0.5 block text-xs text-ink/60">
-                    {metricLabel(meta.metric, win.value)}
-                    {win.basis === "published" && " au total"}
-                </span>
+                {/* Le nombre de lectures reste privé : seuls commentaires et réactions s'affichent */}
+                {meta.metric !== "views" && <span className="mt-0.5 block text-xs text-ink/60">{metricLabel(meta.metric, win.value)}</span>}
             </span>
         </li>
     );
@@ -91,10 +89,6 @@ function YearPodium({ wins }: { wins: Win[] }) {
                             {w.card.title}
                         </Link>
                     </h4>
-                    <p className="mt-1 text-xs text-ink/60">
-                        {metricLabel("views", w.value)}
-                        {w.basis === "published" && " au total"}
-                    </p>
                 </li>
             ))}
         </ol>
@@ -148,10 +142,6 @@ function YearSection({ year, wins }: { year: string; wins: Win[] }) {
                                 <Link href={`/${w.card.slug}/`} className="font-semibold leading-snug after:absolute after:inset-0 group-hover:text-accentdark">
                                     {w.card.title}
                                 </Link>
-                                <span className="text-xs text-ink/60">
-                                    {metricLabel("views", w.value)}
-                                    {w.basis === "published" && " au total"}
-                                </span>
                             </li>
                         ))}
                     </ul>
