@@ -43,9 +43,15 @@ async function countBetween(metric: "comments" | "reactions", from: string, to: 
     return rows.map((r) => ({ post: r._id, value: r.value }));
 }
 
+/**
+ * Seul un article en ligne peut être primé : jamais un brouillon, ni un article
+ * en correction (à corriger, en correction, à reprendre, à valider), planifié ou retiré.
+ */
+const AWARDABLE = () => ({ status: "published" as const, publishedAt: { $lte: new Date() } });
+
 /** Articles en ligne parmi des candidats, avec leur date de publication et leurs rubriques */
 async function onlinePosts(ids: Id[]) {
-    const docs = await Post.find({ _id: { $in: ids }, status: "published", publishedAt: { $lte: new Date() } })
+    const docs = await Post.find({ _id: { $in: ids }, ...AWARDABLE() })
         .select("_id publishedAt categories")
         .lean();
     return new Map(docs.map((d) => [String(d._id), d]));
@@ -54,7 +60,7 @@ async function onlinePosts(ids: Id[]) {
 /** Articles publiés une année donnée, classés sur leurs lectures totales (années d'avant le suivi par jour) */
 async function publishedThatYear(year: string): Promise<Scored[]> {
     const docs = await Post.find({
-        status: "published",
+        ...AWARDABLE(),
         publishedAt: { $gte: parisMidnight(`${year}-01-01`), $lt: parisMidnight(`${Number(year) + 1}-01-01`) },
     })
         .select("_id views")
@@ -177,14 +183,20 @@ function toWins(award: any): (AwardWin & { post: string })[] {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** Tous les prix décernés (quelques centaines au plus), gardés 10 min en mémoire */
+/**
+ * Tous les prix décernés (quelques centaines au plus), gardés 10 min en mémoire.
+ * Un article primé puis renvoyé en correction (ou retiré) perd l'affichage de
+ * ses prix tant qu'il n'est pas de nouveau en ligne : badges, aperçu, palmarès, équipe.
+ */
 export function allAwards(): Promise<(AwardWin & { post: string })[]> {
     return memoized("awards:all", 10 * 60_000, async () => {
         await connectDB();
         const docs = await Award.find({ "winners.0": { $exists: true } })
             .populate({ path: "winners.category", select: "slug name color" })
             .lean();
-        return docs.flatMap(toWins);
+        const wins = docs.flatMap(toWins);
+        const online = new Set((await Post.find({ _id: { $in: [...new Set(wins.map((w) => w.post))] }, ...AWARDABLE() }).select("_id").lean()).map((d) => String(d._id)));
+        return wins.filter((w) => online.has(w.post));
     });
 }
 

@@ -9,8 +9,8 @@ import Member from "@/models/Member";
 import Author from "@/models/Author";
 import Category from "@/models/Category";
 import { STATUS_LABELS } from "@/editor/types";
-import NewPostButton from "../NewPostButton";
 import ArticlesTable, { type ArticleRow } from "./ArticlesTable";
+import FilterBar from "./FilterBar";
 
 type View = "afaire" | "miens" | "tous" | "corbeille";
 type Props = { searchParams: Promise<{ vue?: string; statut?: string; auteur?: string; rubrique?: string; seo?: string; page?: string }> };
@@ -59,7 +59,7 @@ export default async function ArticlesPage({ searchParams }: Props) {
     // Pages de PER_PAGE articles (?page=2…), filtres gardés ; _id départage les dates égales (ordre stable)
     const query = and.length > 1 ? { $and: and } : filter;
     const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
-    const [posts, total] = await Promise.all([
+    const [posts, total, todoCount] = await Promise.all([
         Post.find(query)
             .select("title slug status updatedAt publishedAt scheduledAt authors categories featuredImage corrector pendingSuggestions seo.score")
             .sort({ updatedAt: -1, _id: -1 })
@@ -69,7 +69,10 @@ export default async function ArticlesPage({ searchParams }: Props) {
             .populate("categories", "name color")
             .lean(),
         Post.countDocuments(query),
+        // Nombre affiché sur l'onglet « À faire », quel que soit l'onglet ouvert
+        view === "afaire" && and.length === 1 ? Promise.resolve(-1) : Post.countDocuments({ $or: todo }),
     ]);
+    const todoTotal = todoCount < 0 ? total : todoCount;
     const pages = Math.max(1, Math.ceil(total / PER_PAGE));
     const pageHref = (n: number) => {
         const q = new URLSearchParams();
@@ -103,7 +106,6 @@ export default async function ArticlesPage({ searchParams }: Props) {
         ...(corrector ? ([["tous", "Toute la rédaction"]] as [View, string][]) : []),
         ["corbeille", "Corbeille"],
     ];
-    const select = "rounded-full border border-ink/10 bg-white px-3 py-2 text-sm outline-none focus:border-accent";
     const filtered = !!(sp.statut || sp.auteur || sp.rubrique || sp.seo);
 
     return (
@@ -114,55 +116,31 @@ export default async function ArticlesPage({ searchParams }: Props) {
                         <p className="eyebrow">Rédaction</p>
                         <h1 className="mt-1 font-display text-5xl">Articles</h1>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <div className="flex gap-1 rounded-full border border-ink/10 bg-white p-1 text-sm font-semibold">
-                            {tabs.map(([id, label]) => (
-                                <Link key={id} href={id === "afaire" ? "/dashboard/articles/" : `/dashboard/articles/?vue=${id}`} className={`rounded-full px-3.5 py-1.5 ${view === id ? "bg-ink text-white" : "text-ink/60 hover:text-ink"}`}>
-                                    {label}
-                                </Link>
-                            ))}
-                        </div>
-                        <NewPostButton compact />
+                    {/* « Nouvel article » : dans la barre du haut, une seule fois */}
+                    <div className="flex gap-1 rounded-full border border-ink/10 bg-white p-1 text-sm font-semibold">
+                        {tabs.map(([id, label]) => (
+                            <Link
+                                key={id}
+                                href={id === "afaire" ? "/dashboard/articles/" : `/dashboard/articles/?vue=${id}`}
+                                aria-current={view === id ? "page" : undefined}
+                                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 transition-colors ${view === id ? "bg-ink text-white" : "text-ink/60 hover:text-ink"}`}
+                            >
+                                {label}
+                                {id === "afaire" && todoTotal > 0 && (
+                                    <span className={`grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold tabular-nums ${view === id ? "bg-white/20 text-white" : "bg-accent text-white"}`}>{todoTotal > 99 ? "99+" : todoTotal}</span>
+                                )}
+                            </Link>
+                        ))}
                     </div>
                 </div>
 
-                <form className="mt-6 flex flex-wrap items-center gap-2" action="/dashboard/articles/">
-                    {view !== "afaire" && <input type="hidden" name="vue" value={view} />}
-                    <select name="statut" defaultValue={sp.statut ?? ""} className={select} aria-label="Statut">
-                        <option value="">Tous les statuts</option>
-                        {Object.entries(STATUS_LABELS).map(([k, v]) => (
-                            <option key={k} value={k}>
-                                {v.label}
-                            </option>
-                        ))}
-                    </select>
-                    <select name="auteur" defaultValue={sp.auteur ?? ""} className={select} aria-label="Auteur">
-                        <option value="">Tous les auteurs</option>
-                        {authors.map((a) => (
-                            <option key={a.slug} value={a.slug}>
-                                {a.name}
-                            </option>
-                        ))}
-                    </select>
-                    <select name="rubrique" defaultValue={sp.rubrique ?? ""} className={select} aria-label="Rubrique">
-                        <option value="">Toutes les rubriques</option>
-                        {categories.map((c) => (
-                            <option key={c.slug} value={c.slug}>
-                                {c.parent ? "— " : ""}
-                                {c.name}
-                            </option>
-                        ))}
-                    </select>
-                    <label className={`${select} inline-flex cursor-pointer items-center gap-2`}>
-                        <input type="checkbox" name="seo" value="faible" defaultChecked={sp.seo === "faible"} className="accent-[#ff6a1a]" /> Score SEO &lt; 60
-                    </label>
-                    <button className="btn-ink px-4 py-2 text-sm">Filtrer</button>
-                    {filtered && (
-                        <Link href={view === "afaire" ? "/dashboard/articles/" : `/dashboard/articles/?vue=${view}`} className="text-sm font-semibold text-ink/50 underline">
-                            Effacer les filtres
-                        </Link>
-                    )}
-                </form>
+                <FilterBar
+                    view={view}
+                    values={{ statut: sp.statut ?? "", auteur: sp.auteur ?? "", rubrique: sp.rubrique ?? "", seo: sp.seo === "faible" ? "faible" : "" }}
+                    statuses={Object.entries(STATUS_LABELS).map(([value, v]) => ({ value, label: v.label }))}
+                    authors={authors.map((a) => ({ value: a.slug, label: a.name }))}
+                    categories={categories.map((c) => ({ value: c.slug, label: `${c.parent ? "— " : ""}${c.name}` }))}
+                />
 
                 <ArticlesTable rows={rows} view={view} canPurge={role === "admin"} canCarousel={can(role, "social.export")} empty={view === "afaire" && !filtered ? "Rien qui t'attend pour l'instant. 🎉" : view === "corbeille" ? "La corbeille est vide." : "Aucun article ne correspond."} />
 

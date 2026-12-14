@@ -12,6 +12,7 @@ import Member from "@/models/Member";
 import "@/models/Author";
 import BlogEditor from "@/editor/ui/BlogEditor";
 import type { EditorPost } from "@/editor/types";
+import { cleanPonda } from "@/lib/ponda";
 
 /** Page de l'éditeur d'un article */
 export default async function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
@@ -74,6 +75,7 @@ export default async function EditPostPage({ params }: { params: Promise<{ id: s
         scheduledAt: p.scheduledAt ? new Date(p.scheduledAt).toISOString() : null,
         modules: p.modules ?? [],
         isPillar: !!p.isPillar,
+        ponda: cleanPonda(p.ponda),
         languageIgnores: p.languageIgnores ?? [],
         updatedAt: new Date(p.updatedAt).toISOString(),
     };
@@ -82,7 +84,7 @@ export default async function EditPostPage({ params }: { params: Promise<{ id: s
     return (
         <BlogEditor
             post={data}
-            categories={cats.map((c) => ({ id: String(c._id), name: c.name, color: c.color || "#ff6a1a", parentId: c.parent ? String(c.parent) : null }))}
+            categories={cats.map((c) => ({ id: String(c._id), slug: c.slug, name: c.name, color: c.color || "#ff6a1a", parentId: c.parent ? String(c.parent) : null }))}
             me={{ id: actor.memberId, name: actor.name, admin: actor.role === "admin" }}
             initialReview={review}
             team={team}

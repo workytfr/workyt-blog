@@ -83,6 +83,14 @@ const PostSchema = new Schema(
         readingMinutes: { type: Number, default: 1 },
         /** Le contenu a au moins un extrait audio Vokyt (liste « Articles à écouter » de Ponda Podcast) */
         hasAudio: { type: Boolean, default: false },
+        /** Fiche d'un épisode de Ponda Podcast (saison, numéro, intervenants, live) : voir lib/ponda */
+        ponda: {
+            season: { type: Number },
+            episode: { type: Number },
+            guests: { type: [{ _id: false, name: String, role: String, bio: String }], default: undefined },
+            liveDate: { type: String },
+            durationMin: { type: Number },
+        },
         views: { type: Number, default: 0 },
         commentCount: { type: Number, default: 0 },
         /** Totaux des réactions (« Quelle est ta réaction ? ») : clé de réaction → nombre */

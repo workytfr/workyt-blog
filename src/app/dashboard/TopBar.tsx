@@ -10,7 +10,8 @@ export default function TopBar({ canWrite }: { canWrite: boolean }) {
     const router = useRouter();
     if (/^\/dashboard\/articles\/[0-9a-f]{24}\/?$/.test(path)) return null;
     return (
-        <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-ink/10 bg-paper/90 px-10 py-3 backdrop-blur">
+        // Hauteur fixe (h-16) : l'en-tête collant des listes se cale juste dessous (top-16)
+        <div className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-ink/10 bg-paper/90 px-10 backdrop-blur">
             <form
                 role="search"
                 onSubmit={(e) => {

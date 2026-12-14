@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import type { JSONContent } from "@tiptap/core";
 import { connectDB } from "./db";
 import { revalidatePath } from "next/cache";
-import { PONDA } from "./ponda";
+import { PONDA, cleanPonda } from "./ponda";
 import { pingIndexNow } from "./indexnow";
 import { absoluteUrl } from "./site";
 import { slugFollowsTitle, slugify } from "./slug";
@@ -146,6 +146,8 @@ export interface SaveInput {
     seo?: { title?: string; description?: string; focusKeywords?: string[]; noindex?: boolean };
     modules?: unknown;
     isPillar?: boolean;
+    /** Fiche d'épisode Ponda Podcast (saison, numéro, intervenants, live) */
+    ponda?: unknown;
     /** Fautes ignorées dans le correcteur de langue (« règle|passage ») */
     languageIgnores?: string[];
 }
@@ -333,6 +335,17 @@ export async function savePost(id: string, rawInput: SaveInput, actor: Actor, op
     }
     // Contenu pilier : l'assistant SEO propose des liens vers lui depuis les autres articles
     if (typeof input.isPillar === "boolean" && mode === "edit") post.isPillar = input.isPillar;
+    // Fiche d'épisode Ponda Podcast : nettoyée (lib/ponda), champs vides retirés
+    if (input.ponda !== undefined && mode === "edit") {
+        const p = cleanPonda(input.ponda);
+        post.set("ponda", {
+            season: p.season ?? undefined,
+            episode: p.episode ?? undefined,
+            guests: p.guests.length ? p.guests : undefined,
+            liveDate: p.liveDate ?? undefined,
+            durationMin: p.durationMin ?? undefined,
+        });
+    }
 
     if (Array.isArray(input.languageIgnores)) {
         post.set("languageIgnores", [...new Set(input.languageIgnores.filter((k): k is string => typeof k === "string" && k.length <= 160))].slice(-500));

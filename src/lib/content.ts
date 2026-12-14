@@ -13,7 +13,7 @@ import Tag from "@/models/Tag";
 import Author from "@/models/Author";
 import Member from "@/models/Member";
 import { containsRegex } from "./searchRegex";
-import { PONDA } from "./ponda";
+import { PONDA, cleanPonda, type PondaInfo } from "./ponda";
 
 /* ─── Formes envoyées aux pages (sérialisables) ─── */
 
@@ -60,6 +60,8 @@ export interface PostCardView {
     primaryCategory: CategoryView | null;
     categories: CategoryView[];
     authors: AuthorView[];
+    /** Fiche d'épisode Ponda Podcast (null hors de l'émission ou non remplie) */
+    ponda: PondaInfo | null;
 }
 export interface PostView extends PostCardView {
     contentHtml: string;
@@ -129,6 +131,7 @@ function toCard(p: any): PostCardView {
         primaryCategory: primary,
         categories,
         authors: (p.authors || []).filter(Boolean).map(toAuthor),
+        ponda: p.ponda ? cleanPonda(p.ponda) : null,
     };
 }
 function toPost(p: any): PostView {
@@ -158,7 +161,7 @@ function publishedFilter(extra: Record<string, unknown> = {}) {
     return { status: "published", publishedAt: { $lte: new Date() }, ...extra };
 }
 
-const CARD_FIELDS = "slug title excerpt publishedAt modifiedAt readingMinutes views commentCount featuredImage primaryCategory categories authors";
+const CARD_FIELDS = "slug title excerpt publishedAt modifiedAt readingMinutes views commentCount featuredImage primaryCategory categories authors ponda";
 const POPULATE_CARD = [
     { path: "categories", select: "slug name color description parent" },
     { path: "primaryCategory", select: "slug name color description parent" },
@@ -370,6 +373,16 @@ export const getPondaCategory = cache(async (): Promise<CategoryView | null> => 
         return null;
     }
 });
+
+/** Numéro d'un épisode de Ponda Podcast : son rang parmi les épisodes publiés, du plus ancien au plus récent */
+export async function pondaEpisodeNumber(categoryId: string, publishedAt: string): Promise<number> {
+    try {
+        await connectDB();
+        return 1 + (await Post.countDocuments(publishedFilter({ categories: categoryId, publishedAt: { $lt: new Date(publishedAt) } })));
+    } catch {
+        return 0;
+    }
+}
 
 export async function childCategoryIds(parentId: string): Promise<string[]> {
     await connectDB();

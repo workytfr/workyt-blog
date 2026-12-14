@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
-import { AlignCenter, AlignLeft, AlignRight, Blocks, Camera, FileText, ImagePlus, MessageSquareText, Puzzle, SpellCheck, Star, TrendingUp, X, type LucideIcon } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Blocks, Camera, FileText, ImagePlus, MessageSquareText, Mic, Plus, Puzzle, SpellCheck, Star, TrendingUp, X, type LucideIcon } from "lucide-react";
+import { PONDA, PONDA_MAX_GUESTS, type PondaInfo } from "@/lib/ponda";
 import { IMAGE_LICENSES, IMAGE_SOURCES, checkCredit } from "@/lib/licenses";
 import SourceUrlInput from "./SourceUrlInput";
 import { CALLOUT_VARIANTS } from "../nodes";
@@ -21,6 +22,8 @@ export interface PanelState {
     seo: { title: string; description: string; focusKeywords: string[]; noindex: boolean };
     /** Contenu pilier : l'assistant propose des liens vers lui depuis les autres articles */
     isPillar: boolean;
+    /** Fiche d'épisode Ponda Podcast (affichée si la rubrique est cochée) */
+    ponda: PondaInfo;
 }
 
 const field = "w-full rounded-xl border border-ink/12 border-ink/15 bg-white px-3 py-2 text-sm outline-none focus:border-accent";
@@ -227,6 +230,8 @@ function ArticleTab({ state, categories, authors, onChange, onPickFeatured }: { 
                 <p className="mt-1.5 text-[11px] text-ink/45">★ rubrique principale : fil d&apos;Ariane et Google.</p>
             </div>
 
+            {categories.some((c) => c.slug === PONDA.slug && state.categories.includes(c.id)) && <PondaFields value={state.ponda} onChange={(ponda) => onChange({ ponda }, "ponda")} />}
+
             <div>
                 <span className={lbl}>Étiquettes</span>
                 <div className="mt-2 flex flex-wrap gap-1.5 rounded-2xl border border-ink/10 bg-white p-2">
@@ -274,6 +279,65 @@ function ArticleTab({ state, categories, authors, onChange, onPickFeatured }: { 
                 <p className="mt-1.5 text-sm">{authors.join(", ") || "—"}</p>
             </div>
         </>
+    );
+}
+
+/**
+ * Fiche de l'épisode (rubrique Ponda Podcast cochée) : saison, numéro, date et
+ * durée du live, intervenants. Tout est facultatif ; sans numéro, l'épisode
+ * prend son rang parmi les épisodes publiés.
+ */
+function PondaFields({ value, onChange }: { value: PondaInfo; onChange: (v: PondaInfo) => void }) {
+    const set = (patch: Partial<PondaInfo>) => onChange({ ...value, ...patch });
+    const num = (s: string) => (s.trim() === "" ? null : Math.max(1, Math.floor(Number(s)) || 1));
+    const guests = value.guests;
+    const setGuest = (i: number, patch: Partial<PondaInfo["guests"][number]>) => set({ guests: guests.map((g, k) => (k === i ? { ...g, ...patch } : g)) });
+    return (
+        <div className="rounded-2xl border border-[#2fbf71]/40 bg-[#2fbf71]/[0.06] p-3">
+            <span className={`${lbl} flex items-center gap-1.5`}>
+                <Mic className="h-3.5 w-3.5 text-[#1f9a57]" /> Épisode Ponda Podcast
+            </span>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+                <label className="block">
+                    <span className="text-[11px] font-semibold text-ink/60">Saison</span>
+                    <input type="number" min={1} max={99} value={value.season ?? ""} onChange={(e) => set({ season: num(e.target.value) })} placeholder="1" className={`${field} mt-1`} />
+                </label>
+                <label className="block">
+                    <span className="text-[11px] font-semibold text-ink/60">Épisode n°</span>
+                    <input type="number" min={1} max={999} value={value.episode ?? ""} onChange={(e) => set({ episode: num(e.target.value) })} placeholder="Auto" className={`${field} mt-1`} />
+                </label>
+                <label className="block">
+                    <span className="text-[11px] font-semibold text-ink/60">Date du live</span>
+                    <input type="date" value={value.liveDate ?? ""} onChange={(e) => set({ liveDate: e.target.value || null })} className={`${field} mt-1`} />
+                </label>
+                <label className="block">
+                    <span className="text-[11px] font-semibold text-ink/60">Durée (minutes)</span>
+                    <input type="number" min={1} max={600} value={value.durationMin ?? ""} onChange={(e) => set({ durationMin: num(e.target.value) })} placeholder="64" className={`${field} mt-1`} />
+                </label>
+            </div>
+
+            <span className="mt-3 block text-[11px] font-semibold text-ink/60">Intervenants</span>
+            <div className="mt-1 space-y-2">
+                {guests.map((g, i) => (
+                    <div key={i} className="rounded-xl border border-ink/10 bg-white p-2">
+                        <div className="flex gap-1.5">
+                            <input value={g.name} onChange={(e) => setGuest(i, { name: e.target.value })} placeholder="Nom (ex. : Zohra C.)" className={field} aria-label={`Nom de l'intervenant ${i + 1}`} />
+                            <button type="button" onClick={() => set({ guests: guests.filter((_, k) => k !== i) })} className="shrink-0 px-1 text-ink/40 hover:text-red-600" aria-label={`Retirer l'intervenant ${i + 1}`}>
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                        <input value={g.role} onChange={(e) => setGuest(i, { role: e.target.value })} placeholder="Rôle (ex. : conseillère d'orientation)" className={`${field} mt-1.5`} aria-label={`Rôle de l'intervenant ${i + 1}`} />
+                        <textarea value={g.bio} onChange={(e) => setGuest(i, { bio: e.target.value.slice(0, 400) })} rows={2} placeholder="Présentation en une ou deux phrases (facultatif)" className={`${field} mt-1.5 resize-none`} aria-label={`Présentation de l'intervenant ${i + 1}`} />
+                    </div>
+                ))}
+                {guests.length < PONDA_MAX_GUESTS && (
+                    <button type="button" onClick={() => set({ guests: [...guests, { name: "", role: "", bio: "" }] })} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-ink/20 bg-white py-2 text-xs font-semibold text-ink/60 hover:border-[#2fbf71]">
+                        <Plus className="h-3.5 w-3.5" /> Ajouter un intervenant
+                    </button>
+                )}
+            </div>
+            <p className="mt-2 text-[11px] text-ink/45">Affiché en haut de l&apos;épisode et sur la page de l&apos;émission.</p>
+        </div>
     );
 }
 

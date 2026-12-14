@@ -19,6 +19,8 @@ export interface EditorPost {
     updatedAt: string;
     modules: import("@/lib/modules/types").ArticleModule[];
     isPillar: boolean;
+    /** Fiche d'épisode Ponda Podcast */
+    ponda: import("@/lib/ponda").PondaInfo;
     /** Fautes ignorées dans le correcteur de langue (« règle|passage ») */
     languageIgnores: string[];
 }
@@ -42,6 +44,7 @@ export interface ReviewState {
 
 export interface EditorCategory {
     id: string;
+    slug: string;
     name: string;
     color: string;
     parentId: string | null;

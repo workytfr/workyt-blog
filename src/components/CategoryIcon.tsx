@@ -1,4 +1,5 @@
 import { Icon } from "workyt-icons/react";
+import { BLOG_ICON_SLUGS } from "@/lib/categoryIcon";
 
 /**
  * Icônes des rubriques, tirées du paquet workyt-icons (famille « rubriques ») :
@@ -7,14 +8,6 @@ import { Icon } from "workyt-icons/react";
  * Une icône par slug de rubrique ; une rubrique inconnue prend le journal.
  * Les anciens slugs WordPress (nos-tests, livres, cinema…) sont reconnus par le paquet.
  */
-
-/** Slugs du blog qui portent le nom d'une autre icône du paquet */
-const BLOG_SLUGS: Record<string, string> = {
-    technologie: "codworkyt",
-    technologies: "codworkyt",
-    // Ponda Podcast : le casque d'écoute
-    "ponda-podcast": "ecoute",
-};
 
 export default function CategoryIcon({
     slug,
@@ -28,5 +21,5 @@ export default function CategoryIcon({
     /** Bas de l'icône fondu dans un flou léger (à réserver aux grandes tailles) */
     soft?: boolean;
 }) {
-    return <Icon name={BLOG_SLUGS[slug] ?? slug} fallback="journal" className={`shrink-0 ${className}`} color={color} soft={soft} />;
+    return <Icon name={BLOG_ICON_SLUGS[slug] ?? slug} fallback="journal" className={`shrink-0 ${className}`} color={color} soft={soft} />;
 }

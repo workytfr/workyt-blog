@@ -3,10 +3,33 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, EyeOff, GitMerge, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import CategoryIcon from "@/components/CategoryIcon";
 import type { CategoryRow, TagRow } from "@/lib/taxonomy";
+import { slugify } from "@/lib/slug";
 
 const input = "w-full rounded-xl border border-ink/15 bg-white px-3 py-2 text-sm outline-none focus:border-accent";
-const COLORS = ["#ff6a1a", "#6ec1e4", "#b48cf2", "#ffb547", "#7ed957", "#e5484d", "#1a1512"];
+/** Palette des rubriques : chauds, froids, neutres (assez soutenus pour rester lisibles sur fond clair) */
+const COLORS: [string, string][] = [
+    ["#e5484d", "Rouge"],
+    ["#c2410c", "Brique"],
+    ["#ff6a1a", "Orange Workyt"],
+    ["#ffb547", "Ambre"],
+    ["#e8b10d", "Moutarde"],
+    ["#f472b6", "Rose"],
+    ["#d946ef", "Fuchsia"],
+    ["#b48cf2", "Lavande"],
+    ["#7c3aed", "Violet"],
+    ["#2563eb", "Bleu"],
+    ["#6ec1e4", "Ciel"],
+    ["#0ea5a4", "Sarcelle"],
+    ["#2fbf71", "Vert Ponda"],
+    ["#7ed957", "Vert tendre"],
+    ["#4d7c0f", "Olive"],
+    ["#8b5e3c", "Brun"],
+    ["#64748b", "Ardoise"],
+    ["#1a1512", "Encre"],
+];
+const HEX = /^#[0-9a-f]{6}$/i;
 type Draft = Omit<CategoryRow, "id" | "count"> & { id: string | null };
 
 export default function TaxonomyManager({ categories, tags }: { categories: CategoryRow[]; tags: TagRow[] }) {
@@ -36,7 +59,9 @@ export default function TaxonomyManager({ categories, tags }: { categories: Cate
 
     const Row = ({ c, child }: { c: CategoryRow; child?: boolean }) => (
         <div className={`flex items-center gap-3 border-t border-ink/5 px-4 py-2.5 ${child ? "pl-10" : ""} ${edit?.id === c.id ? "bg-accent/[0.06]" : "hover:bg-paper"}`}>
-            <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.color }} />
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ background: `${c.color}1a` }}>
+                <CategoryIcon slug={c.slug} className="h-[18px] w-[18px]" color={c.color} />
+            </span>
             <span className="min-w-0 flex-1">
                 <span className="font-semibold">{c.name}</span>
                 <span className="ml-2 font-mono text-xs text-ink/45">/category/{c.slug}/</span>
@@ -118,20 +143,11 @@ export default function TaxonomyManager({ categories, tags }: { categories: Cate
                                     ))}
                             </select>
                         </label>
-                        <div className="flex items-end gap-3">
-                            <div className="text-xs font-semibold text-ink/60">
-                                Couleur
-                                <div className="mt-1 flex gap-1.5">
-                                    {COLORS.map((c) => (
-                                        <button key={c} type="button" onClick={() => setEdit({ ...edit, color: c })} className={`h-7 w-7 rounded-full ${edit.color === c ? "ring-2 ring-ink ring-offset-2" : ""}`} style={{ background: c }} aria-label={c} />
-                                    ))}
-                                </div>
-                            </div>
-                            <label className="w-20 text-xs font-semibold text-ink/60">
-                                Ordre
-                                <input type="number" value={edit.order} onChange={(e) => setEdit({ ...edit, order: Number(e.target.value) })} className={`${input} mt-1`} />
-                            </label>
-                        </div>
+                        <ColorField value={edit.color} slug={edit.slug || slugify(edit.name)} name={edit.name} onChange={(color) => setEdit({ ...edit, color })} />
+                        <label className="block w-24 text-xs font-semibold text-ink/60">
+                            Ordre
+                            <input type="number" value={edit.order} onChange={(e) => setEdit({ ...edit, order: Number(e.target.value) })} className={`${input} mt-1`} />
+                        </label>
                         <label className="flex items-center gap-2 text-sm">
                             <input type="checkbox" checked={edit.inMenu} onChange={(e) => setEdit({ ...edit, inMenu: e.target.checked })} className="accent-[#ff6a1a]" /> Dans le menu du blog
                         </label>
@@ -163,6 +179,71 @@ export default function TaxonomyManager({ categories, tags }: { categories: Cate
                     <p className="rounded-[24px] border border-dashed border-ink/15 p-6 text-sm text-ink/50">Choisis une rubrique pour la modifier, ou crée-en une nouvelle.</p>
                 )}
             </aside>
+        </div>
+    );
+}
+
+/** Aperçu de la rubrique (icône + pastille telles qu'on les voit sur le blog), palette et couleur libre */
+function ColorField({ value, slug, name, onChange }: { value: string; slug: string; name: string; onChange: (color: string) => void }) {
+    const [hex, setHex] = useState(value);
+    const [synced, setSynced] = useState(value);
+    if (synced !== value) {
+        setSynced(value);
+        setHex(value);
+    }
+    const custom = !COLORS.some(([c]) => c.toLowerCase() === value.toLowerCase());
+    return (
+        <div className="text-xs font-semibold text-ink/60">
+            Couleur et icône
+            <div className="mt-1 flex items-center gap-3 rounded-xl border border-ink/10 bg-paper px-3 py-2.5">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: `${value}1f` }}>
+                    <CategoryIcon slug={slug} className="h-7 w-7" color={value} />
+                </span>
+                <span className="inline-flex min-w-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: `${value}1f`, color: value }}>
+                    <CategoryIcon slug={slug} className="mr-1.5 h-3.5 w-3.5" color={value} />
+                    <span className="truncate">{name || "Rubrique"}</span>
+                </span>
+            </div>
+            <p className="mt-1 text-[11px] font-normal text-ink/45">L&apos;icône dépend de l&apos;adresse de la rubrique (journal par défaut).</p>
+            <div className="mt-2 grid grid-cols-9 gap-1.5" role="radiogroup" aria-label="Couleur">
+                {COLORS.map(([c, label]) => {
+                    const on = c.toLowerCase() === value.toLowerCase();
+                    return (
+                        <button
+                            key={c}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            aria-label={label}
+                            title={label}
+                            onClick={() => onChange(c)}
+                            className={`grid aspect-square w-full place-items-center rounded-full transition-transform duration-150 active:scale-90 ${on ? "ring-2 ring-ink ring-offset-2" : ""}`}
+                            style={{ background: c }}
+                        >
+                            {on && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
+                        </button>
+                    );
+                })}
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+                <label className={`relative h-8 w-8 shrink-0 cursor-pointer overflow-hidden rounded-full ${custom ? "ring-2 ring-ink ring-offset-2" : "ring-1 ring-ink/15"}`} title="Autre couleur" style={{ background: "conic-gradient(#e5484d, #ffb547, #7ed957, #6ec1e4, #7c3aed, #f472b6, #e5484d)" }}>
+                    <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="Autre couleur" />
+                </label>
+                <input
+                    value={hex}
+                    onChange={(e) => {
+                        const v = e.target.value.trim();
+                        setHex(v);
+                        const full = v.startsWith("#") ? v : `#${v}`;
+                        if (HEX.test(full)) onChange(full.toLowerCase());
+                    }}
+                    maxLength={7}
+                    spellCheck={false}
+                    aria-label="Code couleur"
+                    className={`${input} w-28 font-mono text-xs uppercase`}
+                />
+                <span className="font-normal text-ink/45">Autre couleur</span>
+            </div>
         </div>
     );
 }

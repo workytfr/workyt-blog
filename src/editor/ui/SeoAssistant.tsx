@@ -10,12 +10,25 @@ export function SeoGauge({ score, size = 36, onClick }: { score: number; size?: 
     const c = 2 * Math.PI * r;
     const color = scoreTone(score);
     const body = (
-        <span className="relative grid place-items-center" style={{ width: size, height: size }}>
-            <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
+        // shrink-0 : dans une ligne flex, la jauge garde sa taille (sinon le cercle rétrécit et le chiffre déborde)
+        <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+            <svg viewBox="0 0 36 36" width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden="true">
                 <circle cx="18" cy="18" r={r} fill="#fff" stroke="rgba(26,21,18,.1)" strokeWidth="3.5" />
-                <circle cx="18" cy="18" r={r} fill="none" stroke={color} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(score / 100) * c} ${c}`} />
+                <circle
+                    cx="18"
+                    cy="18"
+                    r={r}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeDasharray={`${(score / 100) * c} ${c}`}
+                    // La note change en direct pendant la frappe : l'arc glisse au lieu de sauter
+                    style={{ transition: "stroke-dasharray 300ms cubic-bezier(0.23, 1, 0.32, 1), stroke 200ms ease" }}
+                />
             </svg>
-            <span className="relative font-display leading-none" style={{ fontSize: size * 0.36, color }}>
+            {/* Chiffres à chasse fixe, centrés sur leur hauteur réelle (pas sur la ligne de la police) */}
+            <span className="relative font-display font-semibold tabular-nums tracking-tight" style={{ fontSize: size * (score >= 100 ? 0.3 : 0.36), lineHeight: 1, color, marginTop: size * 0.02 }}>
                 {score}
             </span>
         </span>

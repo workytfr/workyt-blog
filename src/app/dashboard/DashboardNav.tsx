@@ -76,7 +76,7 @@ export default function DashboardNav({ can, badges, categories, me }: NavProps) 
                 {rail ? <img src="/renard-workyt.png" alt="Le blog de Workyt" width={44} height={44} className="h-11 w-11 object-contain" /> : <img src="/logo-blog-workyt.svg" alt="Le blog de Workyt" width={2485} height={549} className="h-10 w-auto" />}
             </Link>
 
-            <div className={`flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto ${rail ? "items-center" : ""}`}>
+            <div className={`wk-nav-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-2 ${rail ? "items-center" : ""}`}>
                 {main.map(([href, label, icon, badge]) => (
                     <Item key={href} href={href} label={label} icon={icon} badge={badge} />
                 ))}

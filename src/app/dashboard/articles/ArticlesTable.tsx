@@ -7,8 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarClock, GalleryHorizontal, Loader2, MessageSquare, RotateCcw, Trash2 } from "lucide-react";
 import { STATUS_LABELS } from "@/editor/types";
-import { scoreTone } from "@/lib/seo/analyze";
-import { relativeDate } from "@/lib/format";
+import { SeoGauge } from "@/editor/ui/SeoAssistant";
+import { formatDate, formatTime, relativeDate } from "@/lib/format";
 
 export interface ArticleRow {
     id: string;
@@ -86,8 +86,9 @@ export default function ArticlesTable({ rows, view, empty, canPurge = false, can
 
     return (
         <>
+            {/* Actions groupées : barre flottante en bas de l'écran (la liste ne bouge pas quand on coche) */}
             {(selected.size > 0 || report) && (
-                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-ink px-5 py-3 text-sm text-white">
+                <div role="status" className="wk-bulkbar fixed bottom-6 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl bg-ink px-5 py-3 text-sm text-white shadow-[0_12px_40px_rgb(26_21_18/0.28)]">
                     {selected.size > 0 ? (
                         <>
                             <b>
@@ -110,28 +111,43 @@ export default function ArticlesTable({ rows, view, empty, canPurge = false, can
                                 </button>
                             )}
                             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                            <button type="button" onClick={() => setSelected(new Set())} className="ml-auto text-white/60 underline">
+                            <button type="button" onClick={() => setSelected(new Set())} className="ml-2 text-white/60 underline">
                                 Désélectionner
                             </button>
                         </>
                     ) : (
-                        <span>{report}</span>
+                        <>
+                            <span>{report}</span>
+                            <button type="button" onClick={() => setReport(null)} className="ml-2 text-white/60 underline">
+                                Fermer
+                            </button>
+                        </>
                     )}
                 </div>
             )}
-            <div className="mt-4 overflow-hidden rounded-[24px] border border-ink/10 bg-white">
+            <div className="mt-4 overflow-clip rounded-[24px] border border-ink/10 bg-white">
                 {rows.length === 0 ? (
                     <p className="p-12 text-center text-ink/55">{empty}</p>
                 ) : (
                     <table className="w-full text-sm">
-                        <thead className="bg-paper text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink/50">
+                        <thead className="text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-ink/50 [&_th]:sticky [&_th]:top-16 [&_th]:z-10 [&_th]:bg-paper [&_th]:align-middle [&_th]:shadow-[inset_0_-1px_0_rgb(26_21_18/0.06)]">
                             <tr>
                                 <th className="w-10 py-3 pl-5">
-                                    <input type="checkbox" checked={all} onChange={() => setSelected(all ? new Set() : new Set(rows.map((r) => r.id)))} className="accent-[#ff6a1a]" aria-label="Tout sélectionner" />
+                                    <input
+                                        type="checkbox"
+                                        checked={all}
+                                        ref={(el) => {
+                                            // Une partie seulement cochée : case « à moitié »
+                                            if (el) el.indeterminate = selected.size > 0 && !all;
+                                        }}
+                                        onChange={() => setSelected(all ? new Set() : new Set(rows.map((r) => r.id)))}
+                                        className="block accent-[#ff6a1a]"
+                                        aria-label="Tout sélectionner"
+                                    />
                                 </th>
                                 <th className="px-4 py-3">Article</th>
-                                <th className="px-4 py-3">Statut</th>
-                                <th className="px-4 py-3">SEO</th>
+                                <th className="w-[170px] px-4 py-3">Statut</th>
+                                <th className="w-16 px-2 py-3 text-center">SEO</th>
                                 <th className="px-4 py-3">Auteurs</th>
                                 <th className="px-4 py-3">Modifié</th>
                             </tr>
@@ -140,9 +156,18 @@ export default function ArticlesTable({ rows, view, empty, canPurge = false, can
                             {rows.map((p) => {
                                 const st = STATUS_LABELS[p.status] ?? STATUS_LABELS.draft;
                                 return (
-                                    <tr key={p.id} className={`border-t border-ink/5 hover:bg-paper ${selected.has(p.id) ? "bg-accent/[0.05]" : ""}`}>
-                                        <td className="py-3.5 pl-5">
-                                            <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)} className="accent-[#ff6a1a]" aria-label={`Sélectionner ${p.title}`} />
+                                    <tr
+                                        key={p.id}
+                                        onClick={(e) => {
+                                            if ((e.target as HTMLElement).closest("a, button, input, label")) return;
+                                            // Ctrl / Cmd + clic : nouvel onglet, comme un lien
+                                            if (e.metaKey || e.ctrlKey) window.open(`/dashboard/articles/${p.id}/`, "_blank");
+                                            else router.push(`/dashboard/articles/${p.id}/`);
+                                        }}
+                                        className={`cursor-pointer border-t border-ink/5 ${selected.has(p.id) ? "bg-accent/[0.06]" : "[@media(hover:hover)]:hover:bg-paper"}`}
+                                    >
+                                        <td className="py-3.5 pl-5 align-middle">
+                                            <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)} className="block accent-[#ff6a1a]" aria-label={`Sélectionner ${p.title}`} />
                                         </td>
                                         <td className="px-4 py-3.5">
                                             <div className="flex items-center gap-3">
@@ -151,7 +176,7 @@ export default function ArticlesTable({ rows, view, empty, canPurge = false, can
                                                     {p.thumb && <img src={p.thumb} alt="" className="h-full w-full object-cover" />}
                                                 </span>
                                                 <div className="min-w-0">
-                                                    <Link href={`/dashboard/articles/${p.id}/`} className="font-semibold hover:text-accentdark">
+                                                    <Link href={`/dashboard/articles/${p.id}/`} className="font-semibold text-ink transition-colors hover:text-accentdark">
                                                         {p.title}
                                                     </Link>
                                                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink/50">
@@ -162,7 +187,7 @@ export default function ArticlesTable({ rows, view, empty, canPurge = false, can
                                                             </span>
                                                         ))}
                                                         {canCarousel && p.status !== "trash" && (
-                                                            <Link href={`/dashboard/articles/${p.id}/carrousel/`} className="inline-flex items-center gap-1 font-semibold text-ink/55 hover:text-accentdark">
+                                                            <Link href={`/dashboard/articles/${p.id}/carrousel/`} title="Préparer le carrousel Instagram / LinkedIn" className="inline-flex items-center gap-1 rounded-full border border-ink/10 px-2 py-px font-semibold text-ink/55 transition-colors hover:border-ink/25 hover:text-ink">
                                                                 <GalleryHorizontal className="h-3 w-3" /> Carrousel
                                                             </Link>
                                                         )}
@@ -176,37 +201,40 @@ export default function ArticlesTable({ rows, view, empty, canPurge = false, can
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-4">
-                                            <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${st.className}`}>{st.label}</span>
-                                            {p.corrector && (
-                                                <div className="mt-1 flex items-center gap-1 text-[11px] text-ink/50" title={p.corrector.via ? `Corrigé : ${CORRECTION_PLACE_LABELS[p.corrector.via]}` : undefined}>
-                                                    {p.corrector.via && <CorrectionPlaceIcon place={p.corrector.via} className="h-3 w-3" />}
-                                                    {p.status === "in_correction" ? "par" : "corrigé par"} {p.corrector.name}
-                                                </div>
-                                            )}
-                                            {p.scheduledAt && (
-                                                <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-ink/50">
-                                                    <CalendarClock className="h-3 w-3" />
-                                                    {new Date(p.scheduledAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                                                </div>
-                                            )}
-                                            {p.suggestions > 0 && (
-                                                <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-ink/50">
-                                                    <MessageSquare className="h-3 w-3" /> {p.suggestions} suggestion{p.suggestions > 1 ? "s" : ""}
-                                                </div>
-                                            )}
+                                        <td className="px-4 py-3">
+                                            <div className="flex flex-col items-start gap-1">
+                                                <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${st.className}`}>{st.label}</span>
+                                                {p.corrector && (
+                                                    <span className="flex max-w-[150px] items-center gap-1 text-[11px] text-ink/50" title={`${p.status === "in_correction" ? "En correction par" : "Corrigé par"} ${p.corrector.name}${p.corrector.via ? ` (${CORRECTION_PLACE_LABELS[p.corrector.via]})` : ""}`}>
+                                                        {p.corrector.via && <CorrectionPlaceIcon place={p.corrector.via} className="h-3 w-3 shrink-0" />}
+                                                        <span className="truncate">
+                                                            {p.status === "in_correction" ? "par" : "corrigé par"} {p.corrector.name}
+                                                        </span>
+                                                    </span>
+                                                )}
+                                                {p.scheduledAt && (
+                                                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] text-ink/50">
+                                                        <CalendarClock className="h-3 w-3 shrink-0" />
+                                                        {new Date(p.scheduledAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                                                    </span>
+                                                )}
+                                                {p.suggestions > 0 && (
+                                                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] text-ink/50">
+                                                        <MessageSquare className="h-3 w-3 shrink-0" /> {p.suggestions} suggestion{p.suggestions > 1 ? "s" : ""}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
-                                        <td className="px-4">
-                                            {p.seo === null ? (
-                                                <span className="text-xs text-ink/35">—</span>
-                                            ) : (
-                                                <span className="font-display text-lg" style={{ color: scoreTone(p.seo) }}>
-                                                    {p.seo}
-                                                </span>
-                                            )}
+                                        <td className="px-2">
+                                            {/* Même jauge que dans l'éditeur */}
+                                            <span className="flex justify-center">{p.seo === null ? <span className="text-xs text-ink/35">—</span> : <SeoGauge score={p.seo} size={34} />}</span>
                                         </td>
                                         <td className="px-4 text-ink/70">{p.authors.join(", ")}</td>
-                                        <td className="whitespace-nowrap px-4 text-ink/55">{relativeDate(p.updatedAt)}</td>
+                                        <td className="whitespace-nowrap px-4 text-ink/55">
+                                            <time dateTime={p.updatedAt} title={`${formatDate(p.updatedAt)} à ${formatTime(p.updatedAt)}`}>
+                                                {relativeDate(p.updatedAt)}
+                                            </time>
+                                        </td>
                                     </tr>
                                 );
                             })}

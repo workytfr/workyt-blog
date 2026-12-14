@@ -121,6 +121,7 @@ export default function BlogEditor({
         featuredMediaId: undefined,
         seo: post.seo,
         isPillar: post.isPillar,
+        ponda: post.ponda,
     });
     const [status, setStatus] = useState(post.status);
     const [modules, setModules] = useState<ArticleModule[]>(post.modules);
@@ -312,6 +313,7 @@ export default function BlogEditor({
             if (fields.has("seo")) body.seo = meta.seo;
             if (fields.has("modules")) body.modules = modules;
             if (fields.has("pillar")) body.isPillar = meta.isPillar;
+            if (fields.has("ponda")) body.ponda = meta.ponda;
             if (fields.has("languageIgnores")) body.languageIgnores = [...ignores];
             setSave("saving");
             try {
