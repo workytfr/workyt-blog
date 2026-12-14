@@ -4,7 +4,7 @@ import { connectDB } from "@/lib/db";
 import { can } from "@/lib/roles";
 import { currentActor, errorResponse, unauthorized } from "@/lib/session";
 import { sanitizeCarousel } from "@/lib/carousel/data";
-import { carouselDraft } from "@/lib/carousel/draft";
+import { carouselDraft, withArticleMedia } from "@/lib/carousel/draft";
 import { renderCarousel } from "@/lib/carousel/render";
 import { pdfFromSlides, zipFiles } from "@/lib/carousel/pack";
 import Post from "@/models/Post";
@@ -30,12 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         const base = await carouselDraft(post);
         const edited = sanitizeCarousel(body.data);
         if (!edited) return NextResponse.json({ success: false, error: "Il faut au moins un titre." }, { status: 400 });
-        const data = {
-            ...edited,
-            image: base.image,
-            category: base.category,
-            author: base.author && { ...base.author, name: edited.author?.name || base.author.name, title: edited.author?.title ?? base.author.title },
-        };
+        const data = withArticleMedia(base, edited);
         const origin = new URL(req.url).origin;
         const name = post.slug.slice(0, 60);
 

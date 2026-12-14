@@ -4,8 +4,9 @@ import { avatarSrc } from "@/lib/avatar";
 import { SITE } from "@/lib/site";
 import Author from "@/models/Author";
 import Category from "@/models/Category";
+import Member from "@/models/Member";
 import Tag from "@/models/Tag";
-import { MAX_POINTS, type CarouselData } from "./data";
+import { DEFAULT_LOOK, MAX_POINTS, type CarouselData } from "./data";
 
 /** Texte d'un nœud de l'éditeur, gras et surlignage compris (**…**, ==…==) */
 function inline(n: JSONContent): string {
@@ -32,6 +33,22 @@ const clip = (s: string, max: number) => {
 /** Première phrase d'un paragraphe */
 const sentence = (s: string) => (s.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? s).trim();
 
+/** Correcteur·rice crédité·e : son profil d'auteur s'il en a un (même photo que sur le blog), sinon son compte */
+async function correctorOf(c: { member?: unknown; author?: unknown; name?: string | null } | null | undefined): Promise<CarouselData["corrector"]> {
+    if (!c?.member && !c?.author) return null;
+    const member = c.member ? await Member.findById(c.member).select("username workytId avatarUrl author").lean() : null;
+    const authorId = c.author ?? member?.author;
+    const author = authorId ? await Author.findById(authorId).select("name slug avatarUrl workytId").lean() : null;
+    const name = c.name || author?.name || member?.username;
+    if (!name) return null;
+    const avatar = author
+        ? avatarSrc({ avatarUrl: author.avatarUrl, workytId: author.workytId, seed: author.slug })
+        : member
+          ? avatarSrc({ avatarUrl: member.avatarUrl, workytId: member.workytId, seed: member.username })
+          : null;
+    return { name, avatar };
+}
+
 /**
  * Brouillon du carrousel tiré de l'article : chapô, intertitres (H2 + leur
  * première phrase), première citation, étiquettes, image de une, auteur.
@@ -48,13 +65,15 @@ export async function carouselDraft(post: {
     categories?: unknown[];
     tags?: unknown[];
     featuredImage?: { url?: string | null } | null;
+    corrector?: { member?: unknown; author?: unknown; name?: string | null } | null;
     seo?: { description?: string | null } | null;
 }): Promise<CarouselData> {
     const catId = post.primaryCategory ?? post.categories?.[0];
-    const [category, author, tags] = await Promise.all([
-        catId ? Category.findById(catId).select("name color").lean() : null,
+    const [category, author, tags, corrector] = await Promise.all([
+        catId ? Category.findById(catId).select("name color slug").lean() : null,
         post.authors?.[0] ? Author.findById(post.authors[0]).select("name title slug avatarUrl workytId").lean() : null,
         Tag.find({ _id: { $in: post.tags ?? [] } }).select("name").lean(),
+        correctorOf(post.corrector),
     ]);
 
     // Parcours du document : intertitres et leur premier paragraphe, citations
@@ -78,7 +97,7 @@ export async function carouselDraft(post: {
     const host = SITE.url.replace(/^https?:\/\//, "");
     return {
         title: post.title,
-        category: category ? { name: category.name, color: category.color || "#ff6a1a" } : null,
+        category: category ? { name: category.name, color: category.color || "#ff6a1a", slug: category.slug } : null,
         readingMinutes: post.readingMinutes || 1,
         author: author
             ? {
@@ -87,11 +106,30 @@ export async function carouselDraft(post: {
                   avatar: avatarSrc({ avatarUrl: author.avatarUrl, workytId: author.workytId, seed: author.slug }),
               }
             : null,
+        corrector,
         image: post.featuredImage?.url || null,
         intro: { heading: "L'essentiel en deux mots", text: clip(intro, 400) },
         points,
         quote: clip(quote, 130),
         tags: tags.map((t) => t.name).slice(0, 8),
         url: `${host}/${post.slug}`,
+        free: [],
+        order: [],
+        look: DEFAULT_LOOK,
+    };
+}
+
+/**
+ * Carrousel à générer : les textes retouchés dans le studio, mais la photo,
+ * la rubrique et les avatars toujours repris de l'article.
+ */
+export function withArticleMedia(base: CarouselData, edited: CarouselData): CarouselData {
+    return {
+        ...edited,
+        image: base.image,
+        category: base.category,
+        author: base.author && { ...base.author, name: edited.author?.name || base.author.name, title: edited.author?.title ?? base.author.title },
+        // Le nom peut être retouché, ou effacé pour ne pas l'afficher
+        corrector: base.corrector && edited.corrector?.name !== "" ? { ...base.corrector, name: edited.corrector?.name || base.corrector.name } : null,
     };
 }

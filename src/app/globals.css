@@ -1421,6 +1421,518 @@ html.dark .bg-leaf\/15 {
     border-color: rgb(var(--c-ink) / 0.4);
 }
 
+/* ─── Tableau de bord ─── */
+/* Menu latéral : les entrées s'estompent en haut et en bas de la zone qui défile (au lieu d'être coupées net sous le logo) */
+.wk-nav-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--c-ink) / 0.15) transparent;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+}
+/* Actions groupées : la barre monte doucement à l'apparition (pas de sortie animée : elle part tout de suite) */
+/* Panneau qui s'ouvre sous son bouton (envoi Buffer du studio carrousel) */
+.wk-reveal {
+    transition:
+        opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
+        translate 200ms cubic-bezier(0.23, 1, 0.32, 1);
+    @starting-style {
+        opacity: 0;
+        translate: 0 -6px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .wk-reveal {
+        transition: opacity 200ms ease;
+        @starting-style {
+            translate: 0 0;
+        }
+    }
+}
+
+/* Retour au clic (boutons et vignettes du studio carrousel) */
+.wk-press {
+    transition-property: transform, opacity, box-shadow;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.wk-press:active:not(:disabled) {
+    transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+    .wk-press:active:not(:disabled) {
+        transform: none;
+    }
+}
+/* Studio carrousel : un texte de la diapositive se signale au survol, puis s'écrit sur place (tailles en pixels de la diapositive, réduite à l'écran) */
+.wk-slot {
+    cursor: text;
+    border-radius: 10px;
+    outline: 6px dashed transparent;
+    outline-offset: 10px;
+    transition: outline-color 120ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+    .wk-slot:hover {
+        outline-color: rgb(255 106 26 / 0.55);
+    }
+}
+.wk-slot:focus-visible {
+    outline: 6px solid #ff6a1a;
+}
+.wk-slot-edit {
+    outline: 6px solid rgb(255 106 26 / 0.85) !important;
+    outline-offset: 10px;
+    border-radius: 10px;
+    caret-color: #ff6a1a;
+}
+.wk-bulkbar {
+    transition:
+        opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
+        translate 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+    .wk-bulkbar {
+        opacity: 0;
+        translate: 0 12px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .wk-bulkbar {
+        transition: opacity 200ms ease;
+        translate: none;
+    }
+}
+
+/* ─── Ponda Podcast : les couleurs du panda (nuit, vert, orange, crème) ───
+   Page de l'émission et épisodes. Fonds en dégradés + grain : un seul motif
+   SVG de 200 px répété (dans ce fichier), sans flou ni mélange de calques,
+   peint une fois et sans animation. */
+:root {
+    --ponda-night: #17151f;
+    --ponda-green: #2fbf71;
+    --ponda-orange: #f5610c;
+    --ponda-cream: #fff4e6;
+    --ponda-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --ponda-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 .09'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.ponda-studio {
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+    background:
+        var(--ponda-grain),
+        radial-gradient(46% 75% at 84% 10%, rgb(47 191 113 / 0.55), transparent 72%),
+        radial-gradient(34% 60% at 40% 110%, rgb(245 97 12 / 0.45), transparent 72%),
+        radial-gradient(30% 50% at 4% 0%, rgb(255 244 230 / 0.1), transparent 70%),
+        var(--ponda-night);
+}
+.ponda-ep {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 10px;
+    background: var(--ponda-green);
+    padding: 5px 11px;
+    font-family: var(--font-funnel-display), system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--ponda-night);
+}
+.ponda-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(255 244 230 / 0.7);
+}
+.ponda-kicker::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ponda-orange);
+}
+.ponda-num {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    /* Orange foncé : lisible en petit sur le crème */
+    color: #b8430a;
+}
+html.dark .ponda-num {
+    color: var(--ponda-orange);
+}
+
+/* Boutons de l'émission */
+.ponda-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 999px;
+    background: var(--ponda-night);
+    color: var(--ponda-cream);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: transform 140ms var(--ponda-ease);
+}
+.ponda-btn:active {
+    transform: scale(0.97);
+}
+.ponda-btn--light {
+    background: var(--ponda-cream);
+    color: var(--ponda-night);
+}
+.ponda-btn--orange {
+    background: var(--ponda-orange);
+    color: #fff;
+}
+.ponda-btn--ghost {
+    background: rgb(255 244 230 / 0.08);
+    box-shadow: inset 0 0 0 1px rgb(255 244 230 / 0.2);
+    color: var(--ponda-cream);
+}
+.ponda-btn--small {
+    min-height: 36px;
+    padding: 0 15px;
+    font-size: 13px;
+}
+
+/* Miniature 16:9 et bouton lecture */
+.ponda-thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 18px;
+    background: #2a2733;
+}
+.ponda-yt-play {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    border-radius: 50%;
+    background: var(--ponda-orange) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 3v10l8.5-5z' fill='%23fff'/%3E%3C/svg%3E") 54% 50% / 42% no-repeat;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+    transition: transform 200ms var(--ponda-ease);
+}
+.ponda-yt-play--sm {
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+}
+@media (hover: hover) and (pointer: fine) {
+    :is(.group, .ponda-yt):hover .ponda-yt-play {
+        transform: scale(1.06);
+    }
+}
+
+.ponda-dur {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    border-radius: 6px;
+    background: rgb(0 0 0 / 0.72);
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+}
+
+/* Intervenants d'un épisode : « Au micro de l'épisode » */
+.post-content .ponda-guests {
+    margin: 0 0 2em;
+}
+.post-content .ponda-guests-lab {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    color: #b8430a;
+}
+html.dark .post-content .ponda-guests-lab {
+    color: var(--ponda-orange);
+}
+.post-content .ponda-guests ul {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+@media (min-width: 768px) {
+    .post-content .ponda-guests ul:has(> li:nth-child(2)) {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+.post-content .ponda-guest {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin: 0;
+    border-radius: 22px;
+    background: var(--ponda-cream);
+    padding: 16px 18px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: rgb(23 21 31 / 0.72);
+}
+html.dark .post-content .ponda-guest {
+    background: rgb(var(--c-surface));
+    color: rgb(var(--c-ink) / 0.7);
+}
+.ponda-guest-av {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--ponda-night);
+    box-shadow: 0 0 0 3px var(--ponda-cream), 0 0 0 5px var(--ponda-green);
+    font-family: var(--font-funnel-display), system-ui, sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ponda-green);
+}
+html.dark .ponda-guest-av {
+    box-shadow: 0 0 0 3px rgb(var(--c-surface)), 0 0 0 5px var(--ponda-green);
+}
+.post-content .ponda-guest strong {
+    display: block;
+    font-family: var(--font-funnel-display), system-ui, sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ponda-night);
+}
+html.dark .post-content .ponda-guest strong {
+    color: rgb(var(--c-ink));
+}
+.post-content .ponda-guest em {
+    display: block;
+    font-style: normal;
+    font-weight: 600;
+    color: #1f8a50;
+}
+html.dark .post-content .ponda-guest em {
+    color: var(--ponda-green);
+}
+.post-content .ponda-guest strong + em + span,
+.post-content .ponda-guest strong + span {
+    display: block;
+    margin-top: 4px;
+}
+
+/* Carte d'épisode (page de l'émission) */
+.ponda-card {
+    border-radius: 26px;
+    background: var(--ponda-cream);
+    color: rgb(var(--c-ink));
+    transition: box-shadow 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+    .ponda-card:hover {
+        box-shadow: 0 0 0 2px var(--ponda-green);
+    }
+}
+html.dark .ponda-card {
+    background: rgb(var(--c-surface));
+    box-shadow: inset 0 0 0 1px rgb(var(--c-ink) / 0.08);
+}
+html.dark .ponda-card .ponda-btn {
+    background: var(--ponda-cream);
+    color: var(--ponda-night);
+}
+
+/* Bandeau vert : fin d'épisode, prochain épisode */
+.ponda-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    border-radius: 28px;
+    padding: 24px 26px;
+    color: var(--ponda-night);
+    background:
+        var(--ponda-grain),
+        radial-gradient(70% 140% at 100% 100%, rgb(245 97 12 / 0.9), transparent 62%),
+        radial-gradient(60% 120% at 0% 0%, rgb(255 244 230 / 0.4), transparent 60%),
+        var(--ponda-green);
+}
+.post-content .ponda-end a,
+.ponda-end a {
+    text-decoration: none;
+}
+
+/* Lecteur d'un épisode : la miniature du live, le lecteur YouTube au clic */
+.post-content .ponda-player {
+    margin: 1.6em 0 2em;
+    border-radius: 28px;
+    padding: 12px;
+    color: var(--ponda-cream);
+    background:
+        var(--ponda-grain),
+        radial-gradient(50% 60% at 100% 0%, rgb(47 191 113 / 0.4), transparent 70%),
+        radial-gradient(40% 50% at 0% 100%, rgb(245 97 12 / 0.32), transparent 70%),
+        var(--ponda-night);
+}
+.ponda-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 2px 2px 12px;
+}
+.post-content .ponda-player .ponda-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 15px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgb(255 244 230 / 0.78);
+    text-decoration: none;
+    transition: transform 140ms var(--ponda-ease);
+}
+.post-content .ponda-player a.ponda-link:active {
+    transform: scale(0.97);
+}
+.post-content .ponda-player .ponda-link.is-on {
+    background: var(--ponda-cream);
+    color: var(--ponda-night);
+}
+.post-content .ponda-player .ponda-link--all {
+    margin-left: auto;
+    box-shadow: inset 0 0 0 1px rgb(255 244 230 / 0.2);
+}
+.ponda-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+.ponda-dot--yt {
+    background: #f00;
+}
+.ponda-dot--spotify {
+    background: #1db954;
+}
+.post-content .ponda-yt {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 18px;
+    background: #2a2733;
+}
+.post-content .ponda-yt img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.post-content .ponda-yt .ponda-yt-play {
+    width: 76px;
+    height: 76px;
+    margin: -38px 0 0 -38px;
+}
+.post-content .ponda-yt-frame {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: 18px;
+}
+
+/* Texte d'un épisode : titres, sommaire et citations aux couleurs de l'émission */
+.ponda-article .post-content > p.lead::first-letter {
+    color: var(--ponda-orange);
+}
+.ponda-article .post-content h2::before {
+    -webkit-text-stroke-color: var(--ponda-green);
+}
+.ponda-article .post-content h2 .wk-h {
+    background-image: linear-gradient(104deg, transparent 0.25em, rgb(47 191 113 / 0.42) 0.42em, rgb(47 191 113 / 0.36) calc(100% - 0.55em), transparent calc(100% - 0.3em));
+}
+.ponda-article .post-content .wk-toc {
+    background: var(--ponda-cream);
+}
+html.dark .ponda-article .post-content .wk-toc {
+    background: rgb(var(--c-surface));
+}
+.ponda-article .post-content .wk-toc::before {
+    background: rgb(47 191 113 / 0.55);
+}
+.ponda-article .post-content .wk-toc li.wk-toc-h2 a {
+    align-items: center;
+}
+.ponda-article .wk-toc-n {
+    display: inline-grid;
+    place-items: center;
+    min-width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--ponda-night);
+    color: var(--ponda-green);
+    -webkit-text-stroke: 0;
+    font-size: 14px;
+    font-weight: 800;
+}
+html.dark .ponda-article .wk-toc-n {
+    background: rgb(47 191 113 / 0.14);
+}
+/* Citation de l'invité : il prend le micro */
+.ponda-article .post-content blockquote,
+.ponda-article .post-content blockquote:nth-of-type(even) {
+    margin: 40px 0 28px;
+    padding: 28px 30px 22px;
+    border-radius: 26px 26px 26px 6px;
+    background: var(--ponda-night);
+    color: var(--ponda-cream);
+    transform: none;
+    box-shadow: none;
+}
+html.dark .ponda-article .post-content blockquote {
+    box-shadow: inset 0 0 0 1px rgb(255 244 230 / 0.1);
+}
+.ponda-article .post-content blockquote::before {
+    content: "“";
+    top: -30px;
+    left: auto;
+    right: 26px;
+    width: auto;
+    height: auto;
+    transform: none;
+    background: none;
+    font-family: var(--font-funnel-display), system-ui, sans-serif;
+    font-size: 96px;
+    line-height: 1;
+    color: var(--ponda-orange);
+}
+.ponda-article .post-content blockquote p:first-child::before,
+.ponda-article .post-content blockquote p:last-of-type::after {
+    content: none;
+}
+.ponda-article .post-content blockquote cite {
+    color: var(--ponda-green);
+}
+.ponda-article .post-content blockquote cite::after {
+    content: " · au micro de Ponda";
+    color: rgb(255 244 230 / 0.6);
+}
+
 /* Extrait audio Vokyt : dans l'éditeur, une carte qui tient la place du lecteur */
 .wk-editor .wk-vokyt {
     margin: 1.2em 0;

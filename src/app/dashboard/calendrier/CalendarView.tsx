@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Clock, GripVertical } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, GripVertical, Images } from "lucide-react";
 
 export interface CalItem {
     id: string;
@@ -11,6 +11,69 @@ export interface CalItem {
     at: string;
     color: string;
     category: string;
+}
+
+/** Publication Buffer (Instagram, LinkedIn) : lecture seule, elle se gère dans Buffer */
+export interface SocialItem {
+    id: string;
+    service: string;
+    /** Tracé SVG du logo du réseau */
+    icon: string | null;
+    status: "draft" | "error" | "needs_approval" | "scheduled" | "sending" | "sent";
+    at: string | null;
+    text: string;
+    thumbnail: string | null;
+    images: number;
+    link: string | null;
+}
+
+const SOCIAL_STATUS: Record<SocialItem["status"], [string, string]> = {
+    scheduled: ["Programmé", "text-[#2f86b3]"],
+    sending: ["En cours", "text-[#2f86b3]"],
+    sent: ["Publié", "text-[#3f8a1f]"],
+    error: ["Échec", "text-red-700"],
+    needs_approval: ["À valider", "text-accentdark"],
+    draft: ["Brouillon", "text-ink/50"],
+};
+const SERVICE_NAME: Record<string, string> = { instagram: "Instagram", linkedin: "LinkedIn" };
+
+function SocialCard({ it, wide }: { it: SocialItem; wide?: boolean }) {
+    const [label, tone] = SOCIAL_STATUS[it.status];
+    return (
+        <a
+            href={it.link ?? "https://publish.buffer.com"}
+            target="_blank"
+            rel="noreferrer"
+            title={`${SERVICE_NAME[it.service] ?? it.service} · ${label}\n\n${it.text}`}
+            className={`flex items-center gap-1.5 rounded-xl border border-dashed border-ink/15 bg-paper/70 p-1 pr-1.5 text-[10px] transition-colors [@media(hover:hover)]:hover:border-ink/30 [@media(hover:hover)]:hover:bg-white ${wide ? "w-[220px] shrink-0" : ""}`}
+        >
+            <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-lg bg-paper2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- vignette servie par Buffer */}
+                {it.thumbnail && <img src={it.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover" />}
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 font-semibold text-ink/75">
+                    {it.icon && (
+                        <svg viewBox="0 0 24 24" className="h-2.5 w-2.5 shrink-0" fill="currentColor" aria-hidden="true">
+                            <path d={it.icon} />
+                        </svg>
+                    )}
+                    {it.at && !wide ? time(it.at) : SERVICE_NAME[it.service] ?? it.service}
+                    {it.images > 1 && (
+                        <span className="inline-flex items-center gap-0.5 text-ink/40" title={`Carrousel de ${it.images} images`}>
+                            <Images className="h-2.5 w-2.5" />
+                            {it.images}
+                        </span>
+                    )}
+                </span>
+                <span className={`flex items-center gap-1 font-semibold ${tone}`}>
+                    {it.status === "error" && <AlertTriangle className="h-2.5 w-2.5" />}
+                    {label}
+                </span>
+                {wide && <span className="mt-0.5 line-clamp-1 text-ink/55">{it.text}</span>}
+            </span>
+        </a>
+    );
 }
 
 const DAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
@@ -22,7 +85,32 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: 
  * Grille du calendrier. Les articles planifiés (bleu ciel) se déplacent par
  * glisser-déposer : même heure, autre jour. Les publiés (vert) sont fixes.
  */
-export default function CalendarView({ items: initial, mode, anchor, start, canMove }: { items: CalItem[]; mode: "mois" | "semaine"; anchor: string; start: string; canMove: boolean }) {
+export default function CalendarView({
+    items: initial,
+    mode,
+    anchor,
+    start,
+    canMove,
+    social = [],
+    drafts = [],
+    socialError = null,
+}: {
+    items: CalItem[];
+    mode: "mois" | "semaine";
+    anchor: string;
+    start: string;
+    canMove: boolean;
+    social?: SocialItem[];
+    drafts?: SocialItem[];
+    socialError?: string | null;
+}) {
+    const [showSocial, setShowSocial] = useState(true);
+    const socialByDay = new Map<string, SocialItem[]>();
+    for (const it of social) {
+        if (!it.at) continue;
+        const k = keyOf(new Date(it.at));
+        socialByDay.set(k, [...(socialByDay.get(k) ?? []), it].sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "")));
+    }
     const [items, setItems] = useState(initial);
     const [dragging, setDragging] = useState<string | null>(null);
     const [over, setOver] = useState<string | null>(null);
@@ -105,8 +193,26 @@ export default function CalendarView({ items: initial, mode, anchor, start, canM
                 <span className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#3f8a1f]" /> Publié
                 </span>
+                {(social.length > 0 || drafts.length > 0) && (
+                    <label className="inline-flex cursor-pointer items-center gap-1.5">
+                        <input type="checkbox" checked={showSocial} onChange={(e) => setShowSocial(e.target.checked)} className="accent-[#ff6a1a]" />
+                        <span className="h-2.5 w-2.5 rounded-full border border-dashed border-ink/40" /> Réseaux sociaux (Buffer)
+                    </label>
+                )}
+                {socialError && <span className="rounded-full bg-red-50 px-3 py-1 font-semibold text-red-700">{`Publications Buffer indisponibles : ${socialError}`}</span>}
                 {message && <span className={`ml-auto rounded-full px-3 py-1 font-semibold ${message.ok ? "bg-leaf/20 text-[#2f6e14]" : "bg-red-50 text-red-700"}`}>{message.text}</span>}
             </div>
+
+            {showSocial && drafts.length > 0 && (
+                <div className="mt-4 rounded-[20px] border border-dashed border-ink/15 bg-white/60 p-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink/50">{`Brouillons Buffer à relire (${drafts.length})`}</p>
+                    <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
+                        {drafts.map((it) => (
+                            <SocialCard key={it.id} it={it} wide />
+                        ))}
+                    </div>
+                </div>
+            )}
 
             <div className="mt-4 overflow-hidden rounded-[24px] border border-ink/10 bg-white">
                 <div className="grid grid-cols-7 border-b border-ink/10 bg-paper text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-ink/50">
@@ -169,6 +275,7 @@ export default function CalendarView({ items: initial, mode, anchor, start, canM
                                             </Link>
                                         );
                                     })}
+                                    {showSocial && (socialByDay.get(k) ?? []).map((it) => <SocialCard key={it.id} it={it} />)}
                                 </div>
                             </div>
                         );
